@@ -32,11 +32,11 @@ class MemberController extends Controller
                             ->orWhere('email', 'like', "%{$query}%");
                     });
             }))
-            ->when($localId !== '', fn ($memberRoles) => $memberRoles->where('organization_id', $localId))
-            ->when($localId === '' && $regionId !== '', function ($memberRoles) use ($regionId, $organizations) {
-                $regionOrganizationIds = $organizations->where('parent_id', (int) $regionId)->pluck('id')->push((int) $regionId);
-                $memberRoles->whereIn('organization_id', $regionOrganizationIds);
-            })
+            // A region or a local includes everything below it (e.g. sous-local organizations).
+            ->when($localId !== '' || $regionId !== '', fn ($memberRoles) => $memberRoles->whereIn(
+                'organization_id',
+                Organization::subtreeIds($organizations, [(int) ($localId !== '' ? $localId : $regionId)])
+            ))
             ->when($role !== '', fn ($memberRoles) => $memberRoles->where('role', $role))
             ->when($level !== '', fn ($memberRoles) => $memberRoles->whereHas('organization', fn ($organizations) => $organizations->where('level', $level)))
             ->get()

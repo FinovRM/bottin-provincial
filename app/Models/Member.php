@@ -85,7 +85,7 @@ class Member extends Authenticatable
         // Several roles and none chosen: every visitor with several roles holds at
         // least a local member's access, so they start there, tied to no organization.
         if ($this->hasNoChosenRole()) {
-            return Organization::where('level', OrganizationLevel::Local)->get();
+            return Organization::whereIn('level', OrganizationLevel::Local->andBelow())->get();
         }
 
         $organizations = $this->consideredRoles()

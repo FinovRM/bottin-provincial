@@ -137,6 +137,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/proprietes/groupes', [AdminRoleGroupController::class, 'store'])->name('properties.groups.store');
         Route::put('/proprietes/groupes/{roleGroup}', [AdminRoleGroupController::class, 'update'])->name('properties.groups.update');
         Route::delete('/proprietes/groupes/{roleGroup}', [AdminRoleGroupController::class, 'destroy'])->name('properties.groups.destroy');
+        Route::put('/proprietes/groupes/{roleGroup}/enfants', [AdminRoleGroupController::class, 'updateChildren'])->name('properties.groups.children.update');
         Route::post('/proprietes/groupes/{roleGroup}/roles', [AdminRoleGroupController::class, 'storeRole'])->name('properties.groups.roles.store');
         Route::put('/proprietes/groupes/{roleGroup}/roles/{role}', [AdminRoleGroupController::class, 'updateRole'])->scopeBindings()->name('properties.groups.roles.update');
         Route::delete('/proprietes/groupes/{roleGroup}/roles/{role}', [AdminRoleGroupController::class, 'destroyRole'])->scopeBindings()->name('properties.groups.roles.destroy');

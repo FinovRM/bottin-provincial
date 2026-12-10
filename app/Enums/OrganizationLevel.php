@@ -7,6 +7,7 @@ enum OrganizationLevel: string
     case Provincial = 'provincial';
     case Regional = 'regional';
     case Local = 'local';
+    case Sublocal = 'sous-local';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum OrganizationLevel: string
             self::Provincial => 'Provincial',
             self::Regional => 'Régional',
             self::Local => 'Local',
+            self::Sublocal => 'Sous-local',
         };
     }
 
@@ -23,6 +25,7 @@ enum OrganizationLevel: string
             self::Provincial => 'Provinciales',
             self::Regional => 'Régionales',
             self::Local => 'Locales',
+            self::Sublocal => 'Sous-locales',
         };
     }
 
@@ -34,7 +37,8 @@ enum OrganizationLevel: string
         return match ($this) {
             self::Provincial => self::Regional,
             self::Regional => self::Local,
-            self::Local => null,
+            self::Local => self::Sublocal,
+            self::Sublocal => null,
         };
     }
 
@@ -46,9 +50,10 @@ enum OrganizationLevel: string
     public function andBelow(): array
     {
         return match ($this) {
-            self::Provincial => [self::Provincial, self::Regional, self::Local],
-            self::Regional => [self::Regional, self::Local],
-            self::Local => [self::Local],
+            self::Provincial => [self::Provincial, self::Regional, self::Local, self::Sublocal],
+            self::Regional => [self::Regional, self::Local, self::Sublocal],
+            self::Local => [self::Local, self::Sublocal],
+            self::Sublocal => [self::Sublocal],
         };
     }
 
@@ -61,6 +66,7 @@ enum OrganizationLevel: string
             self::Provincial => 0,
             self::Regional => 1,
             self::Local => 2,
+            self::Sublocal => 3,
         };
     }
 }

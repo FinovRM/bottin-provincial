@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -18,6 +19,16 @@ class RoleGroup extends Model
     public function roles(): HasMany
     {
         return $this->hasMany(RoleGroupRole::class)->orderBy('name');
+    }
+
+    /**
+     * The groups this group's organizations may give their child organizations.
+     *
+     * @return BelongsToMany<RoleGroup, $this>
+     */
+    public function childGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(RoleGroup::class, 'role_group_children', 'role_group_id', 'child_role_group_id')->orderBy('name');
     }
 
     /**

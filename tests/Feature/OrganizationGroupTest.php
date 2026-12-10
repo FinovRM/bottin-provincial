@@ -28,6 +28,7 @@ class OrganizationGroupTest extends TestCase
         $regional = Organization::factory()->regional($provincial)->inGroup('Région')->create(['name' => 'Régional']);
         $localOrg = Organization::factory()->local($regional)->inGroup('AHM')->create(['name' => 'AHM Local']);
         $localLeague = Organization::factory()->local($regional)->ligue()->create(['name' => 'Ligue Locale']);
+        $regional->roleGroup->childGroups()->attach([$localOrg->role_group_id, $localLeague->role_group_id]);
 
         return compact('provincial', 'regional', 'localOrg', 'localLeague');
     }
@@ -64,10 +65,12 @@ class OrganizationGroupTest extends TestCase
     {
         $tree = $this->tree();
         RoleGroup::create(['name' => 'Tournoi']);
+        $tree['regional']->roleGroup->childGroups()->attach(RoleGroup::where('name', 'Région')->value('id'));
 
         $this->actingAs($tree['regional'])->get('/organisations/ajouter?group='.$tree['localLeague']->role_group_id)
             ->assertOk()
-            ->assertSeeInOrder(['AHM', 'Ligue', 'Région', 'Tournoi'])
+            ->assertSeeInOrder(['AHM', 'Ligue', 'Région'])
+            ->assertDontSee('Tournoi')
             ->assertSee('value="'.$tree['localLeague']->role_group_id.'"'."\n".'                                checked', false);
     }
 

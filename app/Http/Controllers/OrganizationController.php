@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Organization;
-use App\Models\RoleGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +20,7 @@ class OrganizationController extends Controller
         Gate::authorize('create', [Organization::class, $parent]);
 
         return view('dashboard.organization-create', [
-            'groups' => RoleGroup::orderBy('name')->get(),
+            'groups' => $parent->childGroupOptions(),
             'defaultGroupId' => $request->integer('group') ?: null,
         ]);
     }
@@ -35,12 +34,12 @@ class OrganizationController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'role_group_id' => ['required', 'integer', Rule::exists('role_groups', 'id')],
+            'role_group_id' => ['required', 'integer', Rule::in($parent->childGroupOptions()->pluck('id')->all())],
             'responsable_name' => ['required', 'string', 'max:255'],
             'responsable_email' => ['required', 'email', 'max:255', 'confirmed'],
         ], [
             'role_group_id.required' => 'Choisissez un groupe.',
-            'role_group_id.exists' => 'Ce groupe n\'existe plus.',
+            'role_group_id.in' => 'Ce groupe n\'est pas permis pour vos organisations-enfants.',
         ]);
 
         $child = $parent->children()->create([

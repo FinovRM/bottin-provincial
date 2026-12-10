@@ -50,6 +50,21 @@ class RoleGroupController extends Controller
         return $this->back('Groupe supprimé.');
     }
 
+    /**
+     * The groups this group's organizations may give their child organizations.
+     */
+    public function updateChildren(Request $request, RoleGroup $roleGroup): RedirectResponse
+    {
+        $validated = $request->validate([
+            'child_group_ids' => ['array'],
+            'child_group_ids.*' => ['integer', Rule::exists('role_groups', 'id'), Rule::notIn([$roleGroup->id])],
+        ]);
+
+        $roleGroup->childGroups()->sync($validated['child_group_ids'] ?? []);
+
+        return $this->back("Groupes d'enfants de {$roleGroup->name} mis à jour.");
+    }
+
     public function storeRole(Request $request, RoleGroup $roleGroup): RedirectResponse
     {
         $validated = $request->validateWithBag('group'.$roleGroup->id, [

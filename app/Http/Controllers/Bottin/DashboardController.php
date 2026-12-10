@@ -149,11 +149,10 @@ class DashboardController extends Controller
         } else {
             $memberRoles->whereIn('organization_id', $scopedOrganizations->pluck('id'));
 
-            if ($localId !== '') {
-                $memberRoles->where('organization_id', $localId);
-            } elseif ($regionId !== '') {
-                $regionOrganizationIds = Organization::find($regionId)?->children->pluck('id')->push((int) $regionId) ?? [(int) $regionId];
-                $memberRoles->whereIn('organization_id', $regionOrganizationIds);
+            // A region or a local includes everything below it (e.g. sous-local organizations).
+            $filterId = $localId !== '' ? $localId : $regionId;
+            if ($filterId !== '') {
+                $memberRoles->whereIn('organization_id', Organization::subtreeIds(Organization::all(['id', 'parent_id']), [(int) $filterId]));
             }
         }
 
@@ -206,12 +205,9 @@ class DashboardController extends Controller
             return $scopedOrganizations->pluck('id')->all();
         }
 
-        return $scopedOrganizations
-            ->filter(fn (Organization $organization) => in_array($organization->id, $localIds, true)
-                || in_array($organization->id, $regionIds, true)
-                || in_array($organization->parent_id, $regionIds, true))
-            ->pluck('id')
-            ->all();
+        $ids = Organization::subtreeIds(Organization::all(['id', 'parent_id']), [...$regionIds, ...$localIds]);
+
+        return $scopedOrganizations->whereIn('id', $ids)->pluck('id')->all();
     }
 
     private function ownPersonalFilter(string $id): ?PersonalFilter

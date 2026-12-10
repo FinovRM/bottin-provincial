@@ -224,13 +224,16 @@
         </div>
     </section>
 
-    @if ($organization->canCreateChildren())
+    @php $canCreateChildren = $organization->canCreateChildren(); @endphp
+    @if ($canCreateChildren || $organization->children->isNotEmpty())
         <div class="mb-4 flex items-center justify-between gap-3">
             <h2 class="text-lg font-semibold">Organisations enfant</h2>
-            <a href="{{ route('organizations.create') }}"
-                class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">
-                + Ajouter
-            </a>
+            @if ($canCreateChildren)
+                <a href="{{ route('organizations.create') }}"
+                    class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">
+                    + Ajouter
+                </a>
+            @endif
         </div>
         @if ($organization->children->isEmpty())
             <p class="mb-8 rounded-lg border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
@@ -251,7 +254,7 @@
                             {{ $children->count() }}
                         </span>
                     </h3>
-                    @if ($group)
+                    @if ($group && $canCreateChildren && $childGroupOptions->contains($group))
                         <a href="{{ route('organizations.create', ['group' => $group->id]) }}" class="text-sm text-gray-600 hover:underline">+ Ajouter</a>
                     @endif
                 </div>

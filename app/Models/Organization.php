@@ -158,9 +158,46 @@ class Organization extends Authenticatable
             ->values();
     }
 
+    /**
+     * Whether a responsable can add child organizations here: the level must
+     * have one below it, and the group must permit at least one child group.
+     */
     public function canCreateChildren(): bool
     {
-        return $this->level->childLevel() !== null;
+        return $this->level->childLevel() !== null && $this->childGroupOptions()->isNotEmpty();
+    }
+
+    /**
+     * The groups this organization may give its child organizations, as set
+     * by the admin on its own group. Without a group: every group.
+     *
+     * @return Collection<int, RoleGroup>
+     */
+    public function childGroupOptions(): Collection
+    {
+        return $this->roleGroup ? $this->roleGroup->childGroups : RoleGroup::orderBy('name')->get();
+    }
+
+    /**
+     * The ids of these organizations and of everything below them, at every
+     * depth, worked out from a list of organizations (their parent_id).
+     *
+     * @param  iterable<int, Organization>  $organizations
+     * @param  array<int, int>  $rootIds
+     * @return array<int, int>
+     */
+    public static function subtreeIds(iterable $organizations, array $rootIds): array
+    {
+        $childrenByParent = collect($organizations)->groupBy('parent_id')->map->pluck('id');
+        $ids = [];
+        $frontier = $rootIds;
+
+        while ($frontier !== []) {
+            $ids = [...$ids, ...$frontier];
+            $frontier = collect($frontier)->flatMap(fn ($id) => $childrenByParent->get($id, []))->diff($ids)->values()->all();
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**

@@ -292,6 +292,21 @@
                     @if ($groupErrors->has('role_name'))
                         <p class="px-4 pb-3 text-sm text-red-600">{{ $groupErrors->first('role_name') }}</p>
                     @endif
+
+                    {{-- Which groups this group's organizations may give their children. --}}
+                    <form method="POST" action="{{ route('admin.properties.groups.children.update', $group) }}"
+                        class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-200 px-4 py-3 text-sm">
+                        @csrf
+                        @method('PUT')
+                        <span class="font-medium">Groupes d'organisations-enfants permis :</span>
+                        @foreach ($roleGroups->reject(fn ($other) => $other->is($group)) as $other)
+                            <label class="flex items-center gap-1.5">
+                                <input type="checkbox" name="child_group_ids[]" value="{{ $other->id }}" @checked($group->childGroups->contains($other))>
+                                {{ $other->name }}
+                            </label>
+                        @endforeach
+                        <button type="submit" class="rounded-md border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50">Enregistrer</button>
+                    </form>
                 </div>
             @empty
                 <p class="text-sm text-gray-400">Aucun groupe.</p>
