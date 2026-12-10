@@ -191,6 +191,110 @@
         </div>
     </section>
 
+    {{-- Groups of roles: each lists its required and its allowed roles. --}}
+    <section id="groupes-roles" class="mt-6 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Groupes et rôles <span class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">{{ $roleGroups->count() }}</span>
+        </h2>
+
+        <form method="POST" action="{{ route('admin.properties.groups.store') }}" class="mt-4 flex flex-wrap items-center gap-2">
+            @csrf
+            <input type="text" name="group_name" value="{{ old('group_name') }}" required maxlength="255" placeholder="Nom du groupe" aria-label="Nom du groupe"
+                class="w-72 rounded-md border border-gray-300 px-3 py-2 text-sm">
+            <button type="submit" class="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-black">+ Ajouter un groupe</button>
+        </form>
+        @error('group_name')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+
+        <div class="mt-6 space-y-4">
+            @forelse ($roleGroups as $group)
+                @php $groupErrors = $errors->getBag('group'.$group->id); @endphp
+                <div class="rounded-md border border-gray-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2">
+                        <h3 class="font-semibold text-gray-900">{{ $group->name }}</h3>
+                        <div class="flex items-center gap-3 text-sm">
+                            <details class="relative" @if ($groupErrors->has('group_name')) open @endif>
+                                <summary class="cursor-pointer list-none text-gray-600 hover:underline">✎ Renommer</summary>
+                                <form method="POST" action="{{ route('admin.properties.groups.update', $group) }}"
+                                    class="absolute right-0 z-10 mt-1 flex w-72 gap-2 rounded-md border border-gray-200 bg-white p-2 shadow">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="text" name="group_name" value="{{ $group->name }}" required maxlength="255" aria-label="Nom du groupe"
+                                        class="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm">
+                                    <button type="submit" class="rounded-md bg-gray-900 px-3 py-1 text-sm text-white hover:bg-black">OK</button>
+                                </form>
+                            </details>
+                            <form method="POST" action="{{ route('admin.properties.groups.destroy', $group) }}"
+                                onsubmit="return confirm('Supprimer le groupe {{ addslashes($group->name) }} et tous ses rôles ?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-red-600 hover:underline">Supprimer</button>
+                            </form>
+                        </div>
+                    </div>
+                    @if ($groupErrors->has('group_name'))
+                        <p class="px-4 pt-2 text-sm text-red-600">{{ $groupErrors->first('group_name') }}</p>
+                    @endif
+
+                    <div class="grid gap-4 p-4 md:grid-cols-2">
+                        @foreach ([true => 'Rôles exigés', false => 'Rôles permis'] as $required => $heading)
+                            <div>
+                                <h4 class="text-sm font-medium">{{ $heading }}</h4>
+                                <ul class="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200">
+                                    @forelse ($group->roles->where('required', (bool) $required) as $role)
+                                        @php $roleErrors = $errors->getBag('role'.$role->id); @endphp
+                                        <li class="px-3 py-2 text-sm">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span>{{ $role->name }}</span>
+                                                <div class="flex items-center gap-3">
+                                                    <button type="button" class="text-gray-600 hover:underline"
+                                                        onclick="this.closest('li').querySelector('form[data-edit-role]').classList.toggle('hidden')">Modifier</button>
+                                                    <form method="POST" action="{{ route('admin.properties.groups.roles.destroy', [$group, $role]) }}">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="text-red-600 hover:underline">Retirer</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                            <form method="POST" action="{{ route('admin.properties.groups.roles.update', [$group, $role]) }}" data-edit-role
+                                                class="{{ $roleErrors->any() ? '' : 'hidden' }} mt-2 flex flex-wrap gap-2">
+                                                @csrf
+                                                @method('PUT')
+                                                <input type="text" name="role_name" value="{{ $role->name }}" required maxlength="255" aria-label="Nom du rôle"
+                                                    class="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm">
+                                                <select name="required" aria-label="Type" class="rounded-md border border-gray-300 px-2 py-1 text-sm">
+                                                    <option value="1" @selected($role->required)>Exigé</option>
+                                                    <option value="0" @selected(! $role->required)>Permis</option>
+                                                </select>
+                                                <button type="submit" class="rounded-md bg-gray-900 px-3 py-1 text-sm text-white hover:bg-black">Enregistrer</button>
+                                            </form>
+                                            @if ($roleErrors->has('role_name'))
+                                                <p class="mt-1 text-sm text-red-600">{{ $roleErrors->first('role_name') }}</p>
+                                            @endif
+                                        </li>
+                                    @empty
+                                        <li class="px-3 py-2 text-sm text-gray-400">Aucun rôle.</li>
+                                    @endforelse
+                                </ul>
+                                <form method="POST" action="{{ route('admin.properties.groups.roles.store', $group) }}" class="mt-2 flex gap-2">
+                                    @csrf
+                                    <input type="hidden" name="required" value="{{ $required ? 1 : 0 }}">
+                                    <input type="text" name="role_name" required maxlength="255" placeholder="Nom du rôle" aria-label="{{ $heading }} : nom du rôle"
+                                        class="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm">
+                                    <button type="submit" class="rounded-md bg-gray-900 px-3 py-1 text-sm text-white hover:bg-black">+ Ajouter</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                    @if ($groupErrors->has('role_name'))
+                        <p class="px-4 pb-3 text-sm text-red-600">{{ $groupErrors->first('role_name') }}</p>
+                    @endif
+                </div>
+            @empty
+                <p class="text-sm text-gray-400">Aucun groupe.</p>
+            @endforelse
+        </div>
+    </section>
+
     <dialog id="add-admin-dialog" class="w-full max-w-md rounded-lg p-0 shadow-xl backdrop:bg-black/50"
         @if ($errors->hasAny(['new_admin_name', 'new_admin_email', 'new_admin_password'])) data-open-on-load @endif>
         <form method="POST" action="{{ route('admin.properties.admins.store') }}" class="space-y-4 p-6">

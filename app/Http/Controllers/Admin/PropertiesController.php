@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Models\RoleGroup;
 use App\Models\Setting;
 use App\Support\BottinValidation;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ class PropertiesController extends Controller
             'admins' => Admin::orderBy('name')->get(),
             'controlDates' => BottinValidation::controlDates(),
             'delayDays' => BottinValidation::delayDays(),
+            'roleGroups' => RoleGroup::with('roles')->orderBy('name')->get(),
         ]);
     }
 

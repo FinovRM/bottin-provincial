@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\MemberImportController as AdminMemberImportContro
 use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationController;
 use App\Http\Controllers\Admin\OrganizationImportController;
 use App\Http\Controllers\Admin\PropertiesController as AdminPropertiesController;
+use App\Http\Controllers\Admin\RoleGroupController as AdminRoleGroupController;
 use App\Http\Controllers\AllowedRoleController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\BottinLoginController;
@@ -141,6 +142,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('/proprietes/mot-de-passe', [AdminPropertiesController::class, 'updatePassword'])->name('properties.password');
         Route::post('/proprietes/administrateurs', [AdminPropertiesController::class, 'storeAdmin'])->name('properties.admins.store');
         Route::delete('/proprietes/administrateurs/{admin}', [AdminPropertiesController::class, 'destroyAdmin'])->name('properties.admins.destroy');
+
+        Route::post('/proprietes/groupes', [AdminRoleGroupController::class, 'store'])->name('properties.groups.store');
+        Route::put('/proprietes/groupes/{roleGroup}', [AdminRoleGroupController::class, 'update'])->name('properties.groups.update');
+        Route::delete('/proprietes/groupes/{roleGroup}', [AdminRoleGroupController::class, 'destroy'])->name('properties.groups.destroy');
+        Route::post('/proprietes/groupes/{roleGroup}/roles', [AdminRoleGroupController::class, 'storeRole'])->name('properties.groups.roles.store');
+        Route::put('/proprietes/groupes/{roleGroup}/roles/{role}', [AdminRoleGroupController::class, 'updateRole'])->scopeBindings()->name('properties.groups.roles.update');
+        Route::delete('/proprietes/groupes/{roleGroup}/roles/{role}', [AdminRoleGroupController::class, 'destroyRole'])->scopeBindings()->name('properties.groups.roles.destroy');
 
         Route::get('/organisations', [AdminOrganizationController::class, 'index'])->name('organizations.index');
         Route::get('/organisations/creer', [AdminOrganizationController::class, 'create'])->name('organizations.create');
