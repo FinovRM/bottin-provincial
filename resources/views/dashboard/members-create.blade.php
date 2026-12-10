@@ -71,20 +71,20 @@
 
         {{-- Reference: the roles of the organization's group, missing required ones flagged. --}}
         @if ($groupRoles->isNotEmpty())
-            <aside class="w-full rounded-lg border border-gray-200 bg-white p-5 shadow-sm md:max-w-md">
+            <aside class="w-full rounded-lg border border-gray-200 bg-white p-5 shadow-sm md:w-auto md:flex-1">
                 <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Rôles de votre groupe</h2>
                 @if ($missingRoles->isNotEmpty())
                     <p class="mt-2 text-sm text-amber-800">{{ $missingRoles->count() }} rôle(s) exigé(s) à combler.</p>
                 @endif
 
-                <div class="mt-4 grid gap-6 sm:grid-cols-2">
+                <div class="mt-4 grid gap-6 sm:grid-cols-[max-content_1fr]">
                     @foreach ([true => 'Rôles exigés', false => 'Rôles permis'] as $required => $heading)
                         <div>
                             <h3 class="text-sm font-medium">{{ $heading }}</h3>
                             <ul class="mt-2 space-y-1 text-sm">
                                 @forelse ($groupRoles->where('required', (bool) $required) as $role)
                                     @php $missing = $missingRoles->contains($role->name); @endphp
-                                    <li class="flex items-start gap-1.5 {{ $missing ? 'font-medium text-amber-800' : 'text-gray-700' }}">
+                                    <li class="flex items-start gap-1.5 {{ $missing ? 'whitespace-nowrap font-medium text-amber-800' : 'text-gray-700' }}">
                                         @if ($missing)
                                             <span aria-hidden="true">⚠</span>
                                             <span>{{ $role->name }} <span class="text-xs font-normal">(manquant)</span></span>
