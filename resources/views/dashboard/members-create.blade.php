@@ -9,7 +9,7 @@
     <h1 class="mb-6 text-2xl font-semibold">Ajouter un membre</h1>
 
     <div class="flex flex-col-reverse items-start gap-8 md:flex-row">
-        <form method="POST" action="{{ route('members.store') }}" class="w-full max-w-sm space-y-4">
+        <form id="member-form" method="POST" action="{{ route('members.store') }}" class="w-full max-w-sm space-y-4">
             @csrf
 
             <div>
@@ -103,4 +103,47 @@
             </aside>
         @endif
     </div>
+
+    {{-- After "Ajouter": finish, or save and stay here for another member. --}}
+    <dialog id="member-next-dialog" class="w-full max-w-md rounded-lg p-0 shadow-xl backdrop:bg-black/50">
+        <div class="space-y-4 p-6">
+            <h2 class="text-lg font-semibold">Ajouter ce membre</h2>
+            <p class="text-sm text-gray-600">Voulez-vous terminer ou ajouter un autre membre ensuite ?</p>
+            <div class="flex flex-wrap justify-end gap-3 pt-2">
+                <button type="button" data-close-dialog
+                    class="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Retour
+                </button>
+                <button type="submit" form="member-form" name="next" value="finish"
+                    class="rounded-md border border-gray-900 px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50">
+                    Terminer
+                </button>
+                <button type="submit" form="member-form" name="next" value="another"
+                    class="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-black">
+                    Ajouter un autre membre
+                </button>
+            </div>
+        </div>
+    </dialog>
+
+    <script>
+        (() => {
+            const form = document.getElementById('member-form');
+            const dialog = document.getElementById('member-next-dialog');
+
+            // "Ajouter" (or Enter) only opens the choice; the dialog's buttons submit.
+            form.addEventListener('submit', (event) => {
+                if (event.submitter?.name !== 'next') {
+                    event.preventDefault();
+                    dialog.showModal();
+                }
+            });
+            dialog.querySelector('[data-close-dialog]').addEventListener('click', () => dialog.close());
+            dialog.addEventListener('click', (event) => {
+                if (event.target === dialog) {
+                    dialog.close();
+                }
+            });
+        })();
+    </script>
 @endsection

@@ -15,12 +15,26 @@ use Illuminate\View\View;
 
 class MemberController extends Controller
 {
-    public function create(): View
+    /**
+     * How long, in minutes, an accepted declaration lets the responsable keep
+     * adding members without seeing it again.
+     */
+    private const DECLARATION_MINUTES = 30;
+
+    private const DECLARATION_KEY = 'members_declaration_confirmed_at';
+
+    public function create(Request $request): View
     {
         /** @var Organization $organization */
         $organization = Auth::user();
 
         Gate::authorize('create', [MemberRole::class, $organization]);
+
+        $confirmedAt = $request->session()->get(self::DECLARATION_KEY);
+
+        if ($confirmedAt && now()->timestamp - $confirmedAt < self::DECLARATION_MINUTES * 60) {
+            return $this->form($organization);
+        }
 
         return view('auth.responsable-declaration');
     }
@@ -34,6 +48,13 @@ class MemberController extends Controller
 
         $request->validate(['responsable_confirmed' => ['accepted']]);
 
+        $request->session()->put(self::DECLARATION_KEY, now()->timestamp);
+
+        return $this->form($organization);
+    }
+
+    private function form(Organization $organization): View
+    {
         $organization->load('roleGroup.roles', 'memberRoles');
 
         return view('dashboard.members-create', [
@@ -69,7 +90,16 @@ class MemberController extends Controller
 
         $organization->touch();
 
-        return redirect()->route('dashboard.properties');
+        if ($request->input('next') === 'another') {
+            $request->session()->put(self::DECLARATION_KEY, now()->timestamp);
+
+            return redirect()->route('members.create')
+                ->with('status', "Membre ajouté : {$member->name} ({$validated['role']}). Vous pouvez en ajouter un autre.");
+        }
+
+        $request->session()->forget(self::DECLARATION_KEY);
+
+        return redirect()->route('dashboard.properties')->with('status', "Membre ajouté : {$member->name} ({$validated['role']}).");
     }
 
     public function destroy(MemberRole $memberRole): RedirectResponse

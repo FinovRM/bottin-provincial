@@ -325,4 +325,62 @@ class MemberManagementTest extends TestCase
         $response->assertSeeInOrder(['Rôles de votre groupe', 'Rôles exigés', 'Président', 'Trésorier', '(manquant)', 'Rôles permis', 'Bénévole']);
         $response->assertSee('1 rôle(s) exigé(s) à combler.');
     }
+
+    public function test_adding_another_member_stays_on_the_form_without_the_declaration(): void
+    {
+        $organization = Organization::factory()->provincial()->create();
+        $this->actingAs($organization)->post('/membres/ajouter', ['responsable_confirmed' => '1'])->assertOk();
+
+        $response = $this->post('/membres', [
+            'role' => 'Bénévole',
+            'name' => 'Jeanne Tremblay',
+            'email' => 'jeanne@example.com',
+            'email_confirmation' => 'jeanne@example.com',
+            'next' => 'another',
+        ]);
+
+        $response->assertRedirect(route('members.create'));
+        $this->assertDatabaseHas('member_roles', ['organization_id' => $organization->id, 'role' => 'Bénévole']);
+        $this->get('/membres/ajouter')
+            ->assertOk()
+            ->assertSee('Membre ajouté : Jeanne Tremblay (Bénévole).')
+            ->assertSee('id="member-form"', false);
+    }
+
+    public function test_finishing_returns_to_the_properties_and_asks_the_declaration_again_next_time(): void
+    {
+        $organization = Organization::factory()->provincial()->create();
+        $this->actingAs($organization)->post('/membres/ajouter', ['responsable_confirmed' => '1']);
+
+        $this->post('/membres', [
+            'role' => 'Bénévole',
+            'name' => 'Jeanne Tremblay',
+            'email' => 'jeanne@example.com',
+            'email_confirmation' => 'jeanne@example.com',
+            'next' => 'finish',
+        ])->assertRedirect(route('dashboard.properties'));
+
+        $this->get('/membres/ajouter')->assertOk()->assertDontSee('id="member-form"', false);
+    }
+
+    public function test_a_rejected_member_keeps_the_form_instead_of_the_declaration(): void
+    {
+        $organization = Organization::factory()->provincial()->create();
+        $this->actingAs($organization)->post('/membres/ajouter', ['responsable_confirmed' => '1']);
+
+        $this->from('/membres/ajouter')->post('/membres', ['role' => 'Bénévole', 'next' => 'another'])
+            ->assertRedirect('/membres/ajouter');
+
+        $this->get('/membres/ajouter')->assertSee('id="member-form"', false);
+    }
+
+    public function test_the_declaration_is_asked_again_after_it_expires(): void
+    {
+        $organization = Organization::factory()->provincial()->create();
+        $this->actingAs($organization)->post('/membres/ajouter', ['responsable_confirmed' => '1']);
+
+        $this->travel(31)->minutes();
+
+        $this->get('/membres/ajouter')->assertDontSee('id="member-form"', false);
+    }
 }
