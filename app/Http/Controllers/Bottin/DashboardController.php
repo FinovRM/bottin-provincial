@@ -180,21 +180,16 @@ class DashboardController extends Controller
 
     /**
      * For each given organization, its permitted role names (see
-     * Organization::usableRoleNames()), with parents loaded in one query.
+     * Organization::usableRoleNames()), with role groups loaded in one query.
      *
      * @param  Collection<int, Organization>  $organizations
      * @return SupportCollection<int, ?array<int, string>>
      */
     private function permittedRoleNamesByOrganization(Collection $organizations): SupportCollection
     {
-        $parents = Organization::whereIn('id', $organizations->pluck('parent_id')->filter()->unique())
-            ->with('minimumRoles', 'allowedRoles')
-            ->get()
-            ->keyBy('id');
+        $organizations->loadMissing('roleGroup.roles');
 
-        return $organizations->mapWithKeys(function (Organization $organization) use ($parents) {
-            $organization->setRelation('parent', $organization->parent_id ? $parents->get($organization->parent_id) : null);
-
+        return $organizations->mapWithKeys(function (Organization $organization) {
             return [$organization->id => $organization->usableRoleNames()];
         });
     }

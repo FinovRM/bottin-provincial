@@ -38,7 +38,7 @@ class OrganizationDirectoryController extends Controller
                 fputcsv($handle, [
                     $organization->name,
                     $organization->level->label(),
-                    $organization->group->label(),
+                    $organization->roleGroup?->name ?? '',
                     $organization->legal_name ?: '',
                     $organization->fullPostalAddress() ?? '',
                     $organization->business_number ?: '',
@@ -124,7 +124,7 @@ class OrganizationDirectoryController extends Controller
                 fn ($organization) => str_contains(mb_strtolower($organization->name), mb_strtolower($query))
             ))
             ->sortBy('name')
-            ->load('responsables');
+            ->load('responsables', 'roleGroup');
 
         return [
             'organizations' => $organizations,

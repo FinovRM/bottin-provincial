@@ -8,7 +8,6 @@ use App\Http\Controllers\Admin\OrganizationController as AdminOrganizationContro
 use App\Http\Controllers\Admin\OrganizationImportController;
 use App\Http\Controllers\Admin\PropertiesController as AdminPropertiesController;
 use App\Http\Controllers\Admin\RoleGroupController as AdminRoleGroupController;
-use App\Http\Controllers\AllowedRoleController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\BottinLoginController;
 use App\Http\Controllers\Auth\BottinRequestController;
@@ -19,7 +18,6 @@ use App\Http\Controllers\Bottin\OrganizationDirectoryController as BottinOrganiz
 use App\Http\Controllers\Bottin\OrganizationMembersController as BottinOrganizationMembersController;
 use App\Http\Controllers\BottinController;
 use App\Http\Controllers\MemberController;
-use App\Http\Controllers\MinimumRoleController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropertiesController;
@@ -111,13 +109,6 @@ Route::middleware(['auth:web', EnsureRoleChosen::class])->group(function () {
     Route::post('/membres', [MemberController::class, 'store'])->name('members.store');
     Route::delete('/membres/{memberRole}', [MemberController::class, 'destroy'])->name('members.destroy');
 
-    Route::post('/profil/roles-minimum', [MinimumRoleController::class, 'store'])->name('minimum-roles.store');
-    Route::put('/profil/roles-minimum/{minimumRole}', [MinimumRoleController::class, 'update'])->name('minimum-roles.update');
-    Route::delete('/profil/roles-minimum/{minimumRole}', [MinimumRoleController::class, 'destroy'])->name('minimum-roles.destroy');
-
-    Route::post('/profil/roles-permis', [AllowedRoleController::class, 'store'])->name('allowed-roles.store');
-    Route::put('/profil/roles-permis/{allowedRole}', [AllowedRoleController::class, 'update'])->name('allowed-roles.update');
-    Route::delete('/profil/roles-permis/{allowedRole}', [AllowedRoleController::class, 'destroy'])->name('allowed-roles.destroy');
 });
 
 // Admin space.

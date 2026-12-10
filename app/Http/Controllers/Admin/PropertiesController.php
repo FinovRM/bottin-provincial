@@ -25,7 +25,7 @@ class PropertiesController extends Controller
             'admins' => Admin::orderBy('name')->get(),
             'controlDates' => BottinValidation::controlDates(),
             'delayDays' => BottinValidation::delayDays(),
-            'roleGroups' => RoleGroup::with('roles')->orderBy('name')->get(),
+            'roleGroups' => RoleGroup::with('roles')->withCount('organizations')->orderBy('name')->get(),
         ]);
     }
 

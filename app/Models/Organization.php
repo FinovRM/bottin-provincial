@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\OrganizationGroup;
 use App\Enums\OrganizationLevel;
 use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,26 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Collection as SupportCollection;
 
 #[Fillable([
     'name', 'legal_name',
-    'address', 'city', 'province', 'postal_code', 'business_number', 'website', 'level', 'group', 'parent_id',
+    'address', 'city', 'province', 'postal_code', 'business_number', 'website', 'level', 'role_group_id', 'parent_id',
 ])]
 class Organization extends Authenticatable
 {
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory;
-
-    /**
-     * Matches the migration's column default. Without this, a newly created
-     * instance that didn't set 'group' explicitly only gets it back from a
-     * fresh read of the database — this keeps the in-memory object correct too.
-     *
-     * @var array<string, mixed>
-     */
-    protected $attributes = [
-        'group' => 'organisation',
-    ];
 
     /**
      * Get the attributes that should be cast.
@@ -42,7 +31,6 @@ class Organization extends Authenticatable
     {
         return [
             'level' => OrganizationLevel::class,
-            'group' => OrganizationGroup::class,
             'validated_at' => 'datetime',
         ];
     }
@@ -128,97 +116,46 @@ class Organization extends Authenticatable
     }
 
     /**
-     * The role names this organization requires each of its direct children to fill.
+     * The admin's role group this organization belongs to: it sets the roles
+     * its members may hold (required ones and allowed ones).
      *
-     * @return HasMany<MinimumRole, $this>
+     * @return BelongsTo<RoleGroup, $this>
      */
-    public function minimumRoles(): HasMany
+    public function roleGroup(): BelongsTo
     {
-        return $this->hasMany(MinimumRole::class);
+        return $this->belongsTo(RoleGroup::class);
     }
 
     /**
-     * The role names this organization permits (beyond its minimum roles)
-     * for each of its direct children.
-     *
-     * @return HasMany<AllowedRole, $this>
-     */
-    public function allowedRoles(): HasMany
-    {
-        return $this->hasMany(AllowedRole::class);
-    }
-
-    /**
-     * The role names usable by this organization's own members, as set by its
-     * parent for organizations in this same group (minimum roles union allowed
-     * roles). Null when unrestricted — no parent, or the parent hasn't
-     * configured any roles yet for this group.
+     * The role names usable by this organization's own members: every role
+     * of its group (required and allowed). Null when unrestricted — no group,
+     * or a group without any role yet.
      *
      * @return ?array<int, string>
      */
     public function usableRoleNames(): ?array
     {
-        if (! $this->parent) {
-            return null;
+        $names = $this->roleGroup?->roles->pluck('name')->unique()->sort()->values();
+
+        return $names?->isNotEmpty() ? $names->all() : null;
+    }
+
+    /**
+     * The required roles of this organization's group that none of its
+     * members holds yet.
+     *
+     * @return SupportCollection<int, string>
+     */
+    public function missingRequiredRoles(): SupportCollection
+    {
+        if (! $this->roleGroup) {
+            return collect();
         }
 
-        $names = $this->parent->minimumRoles->where('group', $this->group)->pluck('name')
-            ->merge($this->parent->allowedRoles->where('group', $this->group)->pluck('name'))
-            ->unique()
+        return $this->roleGroup->roles->where('required', true)->pluck('name')
+            ->diff($this->memberRoles->pluck('role'))
             ->sort()
             ->values();
-
-        return $names->isNotEmpty() ? $names->all() : null;
-    }
-
-    /**
-     * A minimum/allowed role of this organization was deleted: remove that
-     * role from every direct child's members in that same group, deleting a
-     * member outright if they're left without any role. Returns how many
-     * member roles were removed.
-     */
-    public function removeChildMemberRolesNamed(string $roleName, OrganizationGroup $group): int
-    {
-        $memberRoles = MemberRole::whereIn('organization_id', $this->children()->where('group', $group)->pluck('id'))
-            ->where('role', $roleName)
-            ->with('member')
-            ->get();
-
-        $affectedOrganizationIds = $memberRoles->pluck('organization_id')->unique();
-
-        foreach ($memberRoles as $memberRole) {
-            $member = $memberRole->member;
-            $memberRole->delete();
-
-            if ($member->roles()->doesntExist()) {
-                $member->delete();
-            }
-        }
-
-        Organization::whereIn('id', $affectedOrganizationIds)->get()->each->touch();
-
-        return $memberRoles->count();
-    }
-
-    /**
-     * A minimum/allowed role of this organization was renamed: rename that
-     * role on every direct child's members in that same group to match.
-     * Returns how many member roles were renamed.
-     */
-    public function renameChildMemberRoles(string $oldName, string $newName, OrganizationGroup $group): int
-    {
-        $affectedOrganizationIds = MemberRole::whereIn('organization_id', $this->children()->where('group', $group)->pluck('id'))
-            ->where('role', $oldName)
-            ->pluck('organization_id')
-            ->unique();
-
-        $count = MemberRole::whereIn('organization_id', $affectedOrganizationIds)
-            ->where('role', $oldName)
-            ->update(['role' => $newName]);
-
-        Organization::whereIn('id', $affectedOrganizationIds)->get()->each->touch();
-
-        return $count;
     }
 
     public function canCreateChildren(): bool
@@ -257,7 +194,7 @@ class Organization extends Authenticatable
 
     /**
      * Every organization visible to a member of this organization: everything at
-     * this level or below, anywhere in the tree, in either group — no level above.
+     * this level or below, anywhere in the tree, in any group — no level above.
      * Used to scope the "interroger les membres" query for a responsable, matching
      * what a member holding a role here would themselves see by default. The
      * organization immediately above ("ma direction") is available separately, on

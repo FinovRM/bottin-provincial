@@ -124,7 +124,6 @@
                             'regional' => 'bg-blue-100 text-blue-700',
                             default => 'bg-teal-100 text-teal-700',
                         };
-                        $groupBadge = $organization->group->value === 'ligue' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-600';
                     @endphp
                     <div class="rounded-lg bg-white p-4 shadow-sm">
                         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -137,9 +136,11 @@
                                         <span class="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-gray-600">
                                             {{ $organization->level->label() }}
                                         </span>
-                                        <span class="inline-block rounded-full {{ $groupBadge }} px-2 py-0.5 text-xs font-medium">
-                                            {{ $organization->group->label() }}
-                                        </span>
+                                        @if ($organization->roleGroup)
+                                            <span class="inline-block rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700">
+                                                {{ $organization->roleGroup->name }}
+                                            </span>
+                                        @endif
                                     </div>
                                     <p class="mt-1 font-semibold text-gray-900">{{ $organization->name }}</p>
                                     @if ($organization->legal_name && $organization->legal_name !== $organization->name)

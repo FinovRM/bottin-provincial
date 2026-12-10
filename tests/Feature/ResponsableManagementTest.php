@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Organization;
+use App\Models\RoleGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -205,18 +207,14 @@ class ResponsableManagementTest extends TestCase
             'email_confirmation' => 'jeanne@example.com',
         ])->assertSessionHasErrors('role');
 
-        $this->actingAs($organization)->post('/profil/roles-permis', [
-            'group' => 'organisation',
-            'name' => 'Responsable du bottin',
-        ])->assertSessionHasErrorsIn('allowed-role-add-organisation', 'name');
-
-        $this->actingAs($organization)->post('/profil/roles-minimum', [
-            'group' => 'organisation',
-            'name' => 'Responsable du bottin',
-        ])->assertSessionHasErrorsIn('minimum-role-add-organisation', 'name');
+        $group = RoleGroup::create(['name' => 'Groupe']);
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $this->actingAs($admin, 'admin')->post("/admin/proprietes/groupes/{$group->id}/roles", [
+            'role_name' => 'Responsable du bottin',
+            'required' => 1,
+        ])->assertSessionHasErrorsIn("group{$group->id}", 'role_name');
 
         $this->assertDatabaseMissing('member_roles', ['role' => 'responsable du bottin']);
-        $this->assertDatabaseMissing('allowed_roles', ['name' => 'Responsable du bottin']);
-        $this->assertDatabaseMissing('minimum_roles', ['name' => 'Responsable du bottin']);
+        $this->assertDatabaseMissing('role_group_roles', ['name' => 'Responsable du bottin']);
     }
 }

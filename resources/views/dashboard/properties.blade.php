@@ -181,7 +181,7 @@
                 <svg class="mt-0.5 h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                 </svg>
-                <span>Rôle(s) minimum manquant(s) : {{ $missingRoles->implode(', ') }}.</span>
+                <span>Rôle(s) exigé(s) manquant(s) : {{ $missingRoles->implode(', ') }}.</span>
             </div>
         @endif
 
@@ -225,41 +225,35 @@
     </section>
 
     @if ($organization->canCreateChildren())
-        @foreach ($groups as $group)
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 class="text-lg font-semibold">Organisations enfant</h2>
+            <a href="{{ route('organizations.create') }}"
+                class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">
+                + Ajouter
+            </a>
+        </div>
+        @if ($organization->children->isEmpty())
+            <p class="mb-8 rounded-lg border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
+                Aucune organisation de niveau {{ $organization->level->childLevel()->label() }} pour l'instant.
+            </p>
+        @endif
+        @foreach ([...$groups, null] as $group)
             @php
-                $isLigue = $group->value === 'ligue';
-                $children = $organization->children->where('group', $group);
-                $badgeColor = $isLigue ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700';
-                $avatarColor = $isLigue ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700';
-                // The children section and its roles section share this group's color.
-                $sectionBorder = $isLigue ? 'border-purple-200' : 'border-blue-200';
+                $children = $organization->children->where('role_group_id', $group?->id);
             @endphp
+            @continue($children->isEmpty())
 
-            <section class="mb-8 rounded-lg border {{ $sectionBorder }} bg-white p-5">
+            <section class="mb-8 rounded-lg border border-blue-200 bg-white p-5">
                 <div class="mb-4 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full {{ $badgeColor }}">
-                            @if ($isLigue)
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 003-3v-1.5m-9 4.5a3 3 0 01-3-3v-1.5m9-9v-3.375c0-.621-.504-1.125-1.125-1.125h-5.25c-.621 0-1.125.504-1.125 1.125V6m8.25 0a2.25 2.25 0 012.25 2.25v1.5a2.25 2.25 0 01-2.25 2.25M6.75 6a2.25 2.25 0 00-2.25 2.25v1.5a2.25 2.25 0 002.25 2.25m0-6v6.75m0 0a6.75 6.75 0 006.75 6.75 6.75 6.75 0 006.75-6.75m-13.5 0h13.5" />
-                                </svg>
-                            @else
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
-                                </svg>
-                            @endif
+                    <h3 class="font-semibold">
+                        {{ $group?->name ?? 'Sans groupe' }}
+                        <span class="ml-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                            {{ $children->count() }}
                         </span>
-                        <h2 class="text-lg font-semibold">
-                            {{ $group->pluralLabel() }} enfant
-                            <span class="ml-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
-                                {{ $children->count() }}
-                            </span>
-                        </h2>
-                    </div>
-                    <a href="{{ route('organizations.create', ['group' => $group->value]) }}"
-                        class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">
-                        + Ajouter
-                    </a>
+                    </h3>
+                    @if ($group)
+                        <a href="{{ route('organizations.create', ['group' => $group->id]) }}" class="text-sm text-gray-600 hover:underline">+ Ajouter</a>
+                    @endif
                 </div>
 
                 @if ($children->isNotEmpty())
@@ -267,7 +261,7 @@
                         @foreach ($children as $child)
                             <div class="min-w-0 flex items-start justify-between gap-3 rounded-lg border border-gray-200 p-3">
                                 <div class="flex min-w-0 items-start gap-3">
-                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $avatarColor }} text-sm font-semibold">
+                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-sm font-semibold">
                                         {{ mb_substr($child->name, 0, 1) }}
                                     </div>
                                     <div class="min-w-0">
@@ -289,17 +283,8 @@
                             </div>
                         @endforeach
                     </div>
-                @else
-                    <p class="rounded-lg border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
-                        Aucune {{ mb_strtolower($group->label()) }} de niveau {{ $organization->level->childLevel()->label() }} pour l'instant.
-                    </p>
                 @endif
             </section>
-
-            @include('dashboard.partials.child-roles', [
-                'minimumRoles' => $rolesByGroup[$group->value]['minimumRoles'],
-                'allowedRoles' => $rolesByGroup[$group->value]['allowedRoles'],
-            ])
         @endforeach
     @endif
 @endsection

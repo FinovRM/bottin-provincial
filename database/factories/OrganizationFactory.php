@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
-use App\Enums\OrganizationGroup;
 use App\Enums\OrganizationLevel;
 use App\Models\Organization;
 use App\Models\Responsable;
+use App\Models\RoleGroup;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -75,8 +75,16 @@ class OrganizationFactory extends Factory
 
     public function ligue(): static
     {
-        return $this->state([
-            'group' => OrganizationGroup::Ligue,
+        return $this->inGroup('Ligue');
+    }
+
+    /**
+     * In the admin's role group of that name, created if needed.
+     */
+    public function inGroup(RoleGroup|string $group): static
+    {
+        return $this->state(fn () => [
+            'role_group_id' => ($group instanceof RoleGroup ? $group : RoleGroup::firstOrCreate(['name' => $group]))->id,
         ]);
     }
 }

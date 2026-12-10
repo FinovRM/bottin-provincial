@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\OrganizationGroup;
 use App\Models\Organization;
+use App\Models\RoleGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,8 +21,8 @@ class OrganizationController extends Controller
         Gate::authorize('create', [Organization::class, $parent]);
 
         return view('dashboard.organization-create', [
-            'groups' => OrganizationGroup::cases(),
-            'defaultGroup' => OrganizationGroup::tryFrom($request->string('group')->toString()) ?? OrganizationGroup::Organisation,
+            'groups' => RoleGroup::orderBy('name')->get(),
+            'defaultGroupId' => $request->integer('group') ?: null,
         ]);
     }
 
@@ -35,14 +35,17 @@ class OrganizationController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'group' => ['required', Rule::enum(OrganizationGroup::class)],
+            'role_group_id' => ['required', 'integer', Rule::exists('role_groups', 'id')],
             'responsable_name' => ['required', 'string', 'max:255'],
             'responsable_email' => ['required', 'email', 'max:255', 'confirmed'],
+        ], [
+            'role_group_id.required' => 'Choisissez un groupe.',
+            'role_group_id.exists' => 'Ce groupe n\'existe plus.',
         ]);
 
         $child = $parent->children()->create([
             'name' => $validated['name'],
-            'group' => $validated['group'],
+            'role_group_id' => $validated['role_group_id'],
             'level' => $parent->level->childLevel(),
         ]);
 

@@ -210,7 +210,10 @@
                 @php $groupErrors = $errors->getBag('group'.$group->id); @endphp
                 <div class="rounded-md border border-gray-200">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2">
-                        <h3 class="font-semibold text-gray-900">{{ $group->name }}</h3>
+                        <h3 class="font-semibold text-gray-900">
+                            {{ $group->name }}
+                            <span class="ml-1 text-xs font-normal text-gray-500">{{ $group->organizations_count }} organisation(s)</span>
+                        </h3>
                         <div class="flex items-center gap-3 text-sm">
                             <details class="relative" @if ($groupErrors->has('group_name')) open @endif>
                                 <summary class="cursor-pointer list-none text-gray-600 hover:underline">✎ Renommer</summary>
@@ -248,7 +251,8 @@
                                                 <div class="flex items-center gap-3">
                                                     <button type="button" class="text-gray-600 hover:underline"
                                                         onclick="this.closest('li').querySelector('form[data-edit-role]').classList.toggle('hidden')">Modifier</button>
-                                                    <form method="POST" action="{{ route('admin.properties.groups.roles.destroy', [$group, $role]) }}">
+                                                    <form method="POST" action="{{ route('admin.properties.groups.roles.destroy', [$group, $role]) }}"
+                                                        onsubmit="return confirm('Retirer le rôle {{ addslashes($role->name) }} ? Il sera aussi retiré des membres des organisations du groupe (un membre sans autre rôle est supprimé).');">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="text-red-600 hover:underline">Retirer</button>

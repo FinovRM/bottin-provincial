@@ -39,6 +39,17 @@
         </div>
 
         <div>
+            <label for="role_group_id" class="block text-sm font-medium">Groupe</label>
+            <select id="role_group_id" name="role_group_id" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">— Aucun —</option>
+                @foreach ($roleGroups as $roleGroup)
+                    <option value="{{ $roleGroup->id }}" @selected((int) old('role_group_id') === $roleGroup->id)>{{ $roleGroup->name }}</option>
+                @endforeach
+            </select>
+            @error('role_group_id')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+        </div>
+
+        <div>
             <label for="name" class="block text-sm font-medium">Nom de l'organisation</label>
             <input id="name" type="text" name="name" value="{{ old('name') }}" required
                 class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">

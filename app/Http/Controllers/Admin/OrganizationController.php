@@ -6,6 +6,7 @@ use App\Enums\OrganizationLevel;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Responsable;
+use App\Models\RoleGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -64,6 +65,7 @@ class OrganizationController extends Controller
         return view('admin.organizations.create', [
             'organizations' => Organization::orderBy('name')->get(),
             'levels' => OrganizationLevel::cases(),
+            'roleGroups' => RoleGroup::orderBy('name')->get(),
         ]);
     }
 
@@ -71,7 +73,7 @@ class OrganizationController extends Controller
     {
         $validated = $this->validated($request);
 
-        $organization = Organization::create(Arr::only($validated, ['level', 'parent_id', 'name']));
+        $organization = Organization::create(Arr::only($validated, ['level', 'parent_id', 'role_group_id', 'name']));
 
         $organization->responsables()->create([
             'name' => $validated['responsable_name'],
@@ -88,6 +90,7 @@ class OrganizationController extends Controller
             'organization' => $organization->load('responsables'),
             'organizations' => Organization::where('id', '!=', $organization->id)->orderBy('name')->get(),
             'levels' => OrganizationLevel::cases(),
+            'roleGroups' => RoleGroup::orderBy('name')->get(),
         ]);
     }
 
@@ -96,6 +99,7 @@ class OrganizationController extends Controller
         $validated = $request->validate([
             'level' => ['required', 'string', 'in:'.implode(',', array_column(OrganizationLevel::cases(), 'value'))],
             'parent_id' => ['nullable', 'integer', 'exists:organizations,id'],
+            'role_group_id' => ['nullable', 'integer', 'exists:role_groups,id'],
             'name' => ['required', 'string', 'max:255'],
         ]);
 
@@ -175,6 +179,7 @@ class OrganizationController extends Controller
         $validated = $request->validate([
             'level' => ['required', 'string', 'in:'.implode(',', array_column(OrganizationLevel::cases(), 'value'))],
             'parent_id' => ['nullable', 'integer', 'exists:organizations,id'],
+            'role_group_id' => ['nullable', 'integer', 'exists:role_groups,id'],
             'name' => ['required', 'string', 'max:255'],
             'responsable_name' => ['required', 'string', 'max:255'],
             'responsable_email' => ['required', 'email', 'max:255', 'confirmed'],

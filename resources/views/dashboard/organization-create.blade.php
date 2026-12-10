@@ -17,16 +17,16 @@
             </div>
             <div>
                 <span class="block text-sm font-medium">Groupe</span>
-                <div class="mt-1 flex gap-4">
+                <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
                     @foreach ($groups as $group)
                         <label class="flex items-center gap-2 text-sm">
-                            <input type="radio" name="group" value="{{ $group->value }}"
-                                @checked(old('group', $defaultGroup->value) === $group->value) required>
-                            {{ $group->label() }}
+                            <input type="radio" name="role_group_id" value="{{ $group->id }}"
+                                @checked((int) old('role_group_id', $defaultGroupId) === $group->id) required>
+                            {{ $group->name }}
                         </label>
                     @endforeach
                 </div>
-                @error('group')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                @error('role_group_id')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label for="responsable_name" class="block text-sm font-medium">Nom du responsable</label>

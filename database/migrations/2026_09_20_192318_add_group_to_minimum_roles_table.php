@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\OrganizationGroup;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -13,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('minimum_roles', function (Blueprint $table) {
-            $table->string('group')->default(OrganizationGroup::Organisation->value)->after('organization_id');
+            $table->string('group')->default('organisation')->after('organization_id');
         });
 
         Schema::table('minimum_roles', function (Blueprint $table) {

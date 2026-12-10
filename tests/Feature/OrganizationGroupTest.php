@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\Member;
 use App\Models\Organization;
+use App\Models\RoleGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
@@ -14,17 +16,17 @@ class OrganizationGroupTest extends TestCase
 
     /**
      * provincial
-     *   └─ regional (Organisations group)
-     *        ├─ localOrg (Organisations group)
-     *        └─ localLeague (Ligues group)
+     *   └─ regional (group Région)
+     *        ├─ localOrg (group AHM)
+     *        └─ localLeague (group Ligue)
      *
      * @return array<string, Organization>
      */
     private function tree(): array
     {
         $provincial = Organization::factory()->provincial()->create(['name' => 'Provincial']);
-        $regional = Organization::factory()->regional($provincial)->create(['name' => 'Régional']);
-        $localOrg = Organization::factory()->local($regional)->create(['name' => 'AHM Local']);
+        $regional = Organization::factory()->regional($provincial)->inGroup('Région')->create(['name' => 'Régional']);
+        $localOrg = Organization::factory()->local($regional)->inGroup('AHM')->create(['name' => 'AHM Local']);
         $localLeague = Organization::factory()->local($regional)->ligue()->create(['name' => 'Ligue Locale']);
 
         return compact('provincial', 'regional', 'localOrg', 'localLeague');
@@ -44,7 +46,7 @@ class OrganizationGroupTest extends TestCase
 
         $response = $this->actingAs($tree['regional'])->post('/organisations', [
             'name' => 'Ligue Yamaska',
-            'group' => 'ligue',
+            'role_group_id' => $tree['localLeague']->role_group_id,
             'responsable_name' => 'Resp Ligue',
             'responsable_email' => 'ligue-yamaska@example.com',
             'responsable_email_confirmation' => 'ligue-yamaska@example.com',
@@ -54,18 +56,43 @@ class OrganizationGroupTest extends TestCase
         $this->assertDatabaseHas('organizations', [
             'name' => 'Ligue Yamaska',
             'parent_id' => $tree['regional']->id,
-            'group' => 'ligue',
+            'role_group_id' => $tree['localLeague']->role_group_id,
         ]);
     }
 
-    public function test_the_properties_page_splits_children_into_two_group_sections(): void
+    public function test_the_create_form_offers_the_admins_groups(): void
+    {
+        $tree = $this->tree();
+        RoleGroup::create(['name' => 'Tournoi']);
+
+        $this->actingAs($tree['regional'])->get('/organisations/ajouter?group='.$tree['localLeague']->role_group_id)
+            ->assertOk()
+            ->assertSeeInOrder(['AHM', 'Ligue', 'Région', 'Tournoi'])
+            ->assertSee('value="'.$tree['localLeague']->role_group_id.'"'."\n".'                                checked', false);
+    }
+
+    public function test_a_child_cannot_be_created_without_a_group(): void
+    {
+        $tree = $this->tree();
+
+        $this->actingAs($tree['regional'])->post('/organisations', [
+            'name' => 'Sans groupe',
+            'responsable_name' => 'Resp',
+            'responsable_email' => 'resp@example.com',
+            'responsable_email_confirmation' => 'resp@example.com',
+        ])->assertSessionHasErrors('role_group_id');
+
+        $this->assertDatabaseMissing('organizations', ['name' => 'Sans groupe']);
+    }
+
+    public function test_the_properties_page_splits_children_into_group_sections(): void
     {
         $tree = $this->tree();
 
         $response = $this->actingAs($tree['regional'])->get('/proprietes');
 
         $response->assertOk();
-        $response->assertSeeInOrder(['Organisations enfant', 'AHM Local', 'Ligues enfant', 'Ligue Locale']);
+        $response->assertSeeInOrder(['Organisations enfant', 'AHM', 'AHM Local', 'Ligue', 'Ligue Locale']);
     }
 
     public function test_the_bottin_shows_members_of_both_groups_at_the_same_level(): void
@@ -120,21 +147,11 @@ class OrganizationGroupTest extends TestCase
         $response->assertSee('Ligue Locale');
     }
 
-    public function test_the_properties_page_shows_each_groups_roles_after_its_children(): void
+    public function test_the_roles_of_one_group_do_not_restrict_another_group(): void
     {
         $tree = $this->tree();
-
-        $response = $this->actingAs($tree['regional'])->get('/proprietes');
-
-        $response->assertOk();
-        $response->assertSeeInOrder(['Organisations enfant', 'Rôles de mes organisations enfant', 'Ligues enfant', 'Rôles de mes ligues enfant']);
-    }
-
-    public function test_a_minimum_role_for_one_group_does_not_restrict_the_other_group(): void
-    {
-        $tree = $this->tree();
-        $tree['regional']->allowedRoles()->create(['name' => 'Arbitre', 'group' => 'ligue']);
-        $tree['regional']->allowedRoles()->create(['name' => 'Bénévole', 'group' => 'organisation']);
+        $this->inRoleGroup($tree['localLeague'], allowed: ['Arbitre'], name: 'Ligue');
+        $this->inRoleGroup($tree['localOrg'], allowed: ['Bénévole'], name: 'AHM');
 
         // The league child can only use its own group's role.
         $rejected = $this->actingAs($tree['localLeague'])->post('/membres', [
@@ -155,19 +172,23 @@ class OrganizationGroupTest extends TestCase
         $this->assertDatabaseHas('member_roles', ['organization_id' => $tree['localLeague']->id, 'role' => 'Arbitre']);
     }
 
-    public function test_deleting_a_league_minimum_role_does_not_affect_organisation_group_children(): void
+    public function test_removing_a_role_from_one_group_does_not_affect_another_group(): void
     {
         $tree = $this->tree();
-        $minimumRole = $tree['regional']->minimumRoles()->create(['name' => 'Président', 'group' => 'ligue']);
+        $ligue = $this->inRoleGroup($tree['localLeague'], required: ['Président'], name: 'Ligue');
+        $this->inRoleGroup($tree['localOrg'], required: ['Président'], name: 'AHM');
+        $role = $ligue->roles()->where('name', 'Président')->first();
 
         $orgMember = $this->addRole($tree['localOrg'], 'Membre Organisation', 'org@example.com', 'Président');
         $leagueMember = $this->addRole($tree['localLeague'], 'Membre Ligue', 'ligue@example.com', 'Président');
 
-        $this->actingAs($tree['regional'])->delete("/profil/roles-minimum/{$minimumRole->id}");
+        $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret-password']);
+        $this->actingAs($admin, 'admin')->delete("/admin/proprietes/groupes/{$ligue->id}/roles/{$role->id}");
 
-        // League group: removed.
+        // Ligue group: removed (and the member, left without any role).
+        $this->assertModelMissing($leagueMember);
         $this->assertDatabaseMissing('member_roles', ['organization_id' => $tree['localLeague']->id, 'role' => 'Président']);
-        // Organisations group: untouched.
+        // AHM group: untouched.
         $this->assertDatabaseHas('member_roles', ['organization_id' => $tree['localOrg']->id, 'role' => 'Président']);
     }
 

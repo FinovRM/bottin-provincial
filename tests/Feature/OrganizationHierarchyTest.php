@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\OrganizationLevel;
 use App\Models\Organization;
+use App\Models\RoleGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -17,7 +18,7 @@ class OrganizationHierarchyTest extends TestCase
 
         $response = $this->actingAs($provincial)->post('/organisations', [
             'name' => 'Région 1',
-            'group' => 'organisation',
+            'role_group_id' => RoleGroup::create(['name' => 'Région'])->id,
             'responsable_name' => 'Reg. 1',
             'responsable_email' => 'regional1@example.com',
             'responsable_email_confirmation' => 'regional1@example.com',
@@ -28,7 +29,7 @@ class OrganizationHierarchyTest extends TestCase
             'name' => 'Région 1',
             'parent_id' => $provincial->id,
             'level' => OrganizationLevel::Regional->value,
-            'group' => 'organisation',
+            'role_group_id' => RoleGroup::where('name', 'Région')->value('id'),
         ]);
     }
 

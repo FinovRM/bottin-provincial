@@ -47,7 +47,7 @@ class BottinHomeTest extends TestCase
     {
         $provincial = Organization::factory()->provincial()->create();
         $regional = Organization::factory()->regional($provincial)->create();
-        $provincial->minimumRoles()->create(['name' => 'Président', 'group' => 'organisation']);
+        $this->inRoleGroup($regional, required: ['Président']);
 
         $president = Member::create(['name' => 'Marie Présidente', 'email' => 'marie@example.com']);
         $former = Member::create(['name' => 'Paul Ancien', 'email' => 'paul@example.com']);

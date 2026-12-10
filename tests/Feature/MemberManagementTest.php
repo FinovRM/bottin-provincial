@@ -177,12 +177,11 @@ class MemberManagementTest extends TestCase
         $response->assertDontSee('Déclaration du responsable');
     }
 
-    public function test_properties_page_notifies_missing_roles_required_by_the_parent(): void
+    public function test_properties_page_notifies_missing_roles_required_by_the_group(): void
     {
         $provincial = Organization::factory()->provincial()->create();
-        $provincial->minimumRoles()->create(['name' => 'Président']);
-        $provincial->minimumRoles()->create(['name' => 'Trésorier']);
         $regional = Organization::factory()->regional($provincial)->create();
+        $this->inRoleGroup($regional, required: ['Président', 'Trésorier']);
         $member = Member::create(['name' => 'Filled', 'email' => 'filled@example.com']);
         $regional->memberRoles()->create(['member_id' => $member->id, 'role' => 'Président']);
 
@@ -195,15 +194,15 @@ class MemberManagementTest extends TestCase
     public function test_properties_page_does_not_notify_when_every_role_is_filled(): void
     {
         $provincial = Organization::factory()->provincial()->create();
-        $provincial->minimumRoles()->create(['name' => 'Président']);
         $regional = Organization::factory()->regional($provincial)->create();
+        $this->inRoleGroup($regional, required: ['Président']);
         $member = Member::create(['name' => 'Filled', 'email' => 'filled@example.com']);
         $regional->memberRoles()->create(['member_id' => $member->id, 'role' => 'Président']);
 
         $response = $this->actingAs($regional)->get('/proprietes');
 
         $response->assertOk();
-        $response->assertDontSee('Rôle(s) minimum manquant(s)');
+        $response->assertDontSee('Rôle(s) exigé(s) manquant(s)');
     }
 
     public function test_properties_page_does_not_notify_a_top_level_organization_without_a_parent(): void
@@ -213,15 +212,14 @@ class MemberManagementTest extends TestCase
         $response = $this->actingAs($provincial)->get('/proprietes');
 
         $response->assertOk();
-        $response->assertDontSee('Rôle(s) minimum manquant(s)');
+        $response->assertDontSee('Rôle(s) exigé(s) manquant(s)');
     }
 
-    public function test_a_child_organization_can_only_use_roles_allowed_by_its_parent(): void
+    public function test_an_organization_can_only_use_the_roles_of_its_group(): void
     {
         $provincial = Organization::factory()->provincial()->create();
-        $provincial->minimumRoles()->create(['name' => 'Président']);
-        $provincial->allowedRoles()->create(['name' => 'Bénévole']);
         $regional = Organization::factory()->regional($provincial)->create();
+        $this->inRoleGroup($regional, required: ['Président'], allowed: ['Bénévole']);
 
         $rejected = $this->actingAs($regional)->post('/membres', [
             'role' => 'Rôle non autorisé',
@@ -242,7 +240,7 @@ class MemberManagementTest extends TestCase
         $this->assertDatabaseHas('member_roles', ['organization_id' => $regional->id, 'role' => 'Bénévole']);
     }
 
-    public function test_a_child_organization_is_unrestricted_when_its_parent_has_configured_no_roles(): void
+    public function test_an_organization_without_a_group_is_unrestricted(): void
     {
         $provincial = Organization::factory()->provincial()->create();
         $regional = Organization::factory()->regional($provincial)->create();
@@ -261,8 +259,8 @@ class MemberManagementTest extends TestCase
     public function test_the_members_create_form_shows_a_dropdown_when_roles_are_restricted(): void
     {
         $provincial = Organization::factory()->provincial()->create();
-        $provincial->allowedRoles()->create(['name' => 'Bénévole']);
         $regional = Organization::factory()->regional($provincial)->create();
+        $this->inRoleGroup($regional, allowed: ['Bénévole']);
 
         $response = $this->actingAs($regional)->post('/membres/ajouter', ['responsable_confirmed' => '1']);
 

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\Member;
+use App\Models\Organization;
 use App\Models\RoleGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -71,5 +73,33 @@ class RoleGroupTest extends TestCase
         $role = $other->roles()->create(['name' => 'Président', 'required' => true]);
 
         $this->delete("/admin/proprietes/groupes/{$group->id}/roles/{$role->id}")->assertNotFound();
+    }
+
+    public function test_a_group_used_by_organizations_cannot_be_deleted(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+        $organization = Organization::factory()->provincial()->inGroup('Fédération')->create();
+
+        $this->delete("/admin/proprietes/groupes/{$organization->role_group_id}")
+            ->assertSessionHasErrorsIn("group{$organization->role_group_id}", 'group_name');
+        $this->assertDatabaseHas('role_groups', ['name' => 'Fédération']);
+    }
+
+    public function test_renaming_a_role_renames_it_on_the_groups_members_only(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+        $inGroup = Organization::factory()->provincial()->create();
+        $outside = Organization::factory()->provincial()->create();
+        $group = $this->inRoleGroup($inGroup, required: ['Trésorier']);
+        $member = Member::create(['name' => 'Membre', 'email' => 'membre@example.com']);
+        $inGroup->memberRoles()->create(['member_id' => $member->id, 'role' => 'Trésorier']);
+        $outside->memberRoles()->create(['member_id' => $member->id, 'role' => 'Trésorier']);
+        $role = $group->roles()->first();
+
+        $this->put("/admin/proprietes/groupes/{$group->id}/roles/{$role->id}", ['role_name' => 'Trésorière', 'required' => 1])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('member_roles', ['organization_id' => $inGroup->id, 'role' => 'Trésorière']);
+        $this->assertDatabaseHas('member_roles', ['organization_id' => $outside->id, 'role' => 'Trésorier']);
     }
 }
