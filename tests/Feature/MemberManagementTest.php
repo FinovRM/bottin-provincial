@@ -310,4 +310,19 @@ class MemberManagementTest extends TestCase
         $response->assertOk();
         $response->assertSee('Mise à jour : '.$organization->updated_at->format('Y-m-d à H:i'));
     }
+
+    public function test_the_members_create_form_lists_the_groups_roles_and_flags_missing_required_ones(): void
+    {
+        $provincial = Organization::factory()->provincial()->create();
+        $regional = Organization::factory()->regional($provincial)->create();
+        $this->inRoleGroup($regional, required: ['Président', 'Trésorier'], allowed: ['Bénévole']);
+        $member = Member::create(['name' => 'Filled', 'email' => 'filled@example.com']);
+        $regional->memberRoles()->create(['member_id' => $member->id, 'role' => 'Président']);
+
+        $response = $this->actingAs($regional)->post('/membres/ajouter', ['responsable_confirmed' => '1']);
+
+        $response->assertOk();
+        $response->assertSeeInOrder(['Rôles de votre groupe', 'Rôles exigés', 'Président', 'Trésorier', '(manquant)', 'Rôles permis', 'Bénévole']);
+        $response->assertSee('1 rôle(s) exigé(s) à combler.');
+    }
 }

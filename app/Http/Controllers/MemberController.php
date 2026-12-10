@@ -34,8 +34,12 @@ class MemberController extends Controller
 
         $request->validate(['responsable_confirmed' => ['accepted']]);
 
+        $organization->load('roleGroup.roles', 'memberRoles');
+
         return view('dashboard.members-create', [
             'roleOptions' => $organization->usableRoleNames(),
+            'groupRoles' => $organization->roleGroup?->roles ?? collect(),
+            'missingRoles' => $organization->missingRequiredRoles(),
         ]);
     }
 
