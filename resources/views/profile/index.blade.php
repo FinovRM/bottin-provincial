@@ -119,7 +119,7 @@
                     <p class="mb-3 text-sm text-gray-700">Affiche seulement les choix qui respectent tous les critères de recherche</p>
                     <div class="grid gap-6 sm:grid-cols-3">
                         <div>
-                            <label for="assistant-region" class="mb-2 block text-sm font-medium">Régional</label>
+                            <label for="assistant-region" class="mb-2 block text-sm font-medium">Même niveau</label>
                             <select id="assistant-region" data-assistant="region" class="w-full rounded-md border border-gray-300 bg-white px-3 py-1 text-sm">
                                 <option value="">Tous</option>
                                 @foreach ($assistantRegions as $region)
@@ -128,11 +128,11 @@
                             </select>
                         </div>
                         <div>
-                            <label for="assistant-local" class="mb-2 block text-sm font-medium">Local</label>
+                            <label for="assistant-local" class="mb-2 block text-sm font-medium">Niveau inférieur</label>
                             <select id="assistant-local" data-assistant="local" class="w-full rounded-md border border-gray-300 bg-white px-3 py-1 text-sm">
                                 <option value="">Tous</option>
                                 @foreach ($locals as $local)
-                                    <option value="{{ $local->id }}" data-parent-id="{{ $local->parent_id }}">{{ $local->name }}</option>
+                                    <option value="{{ $local->id }}" data-parent-id="{{ $local->parent_id_at_level }}">{{ $local->name }} ({{ $local->level->label() }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -151,7 +151,7 @@
                 <h3 class="mb-3 text-lg font-semibold text-gray-900">Contenu du filtre personnalisé</h3>
                 <div class="grid gap-6 sm:grid-cols-3">
                     <div>
-                        <p class="mb-2 text-sm font-medium">Régional</p>
+                        <p class="mb-2 text-sm font-medium">Même niveau</p>
                         <div class="flex flex-col gap-1" data-column="region">
                             @if ($regions->isNotEmpty())
                                 <button type="button" data-select-all
@@ -166,13 +166,13 @@
                                     {{ $region->name }}
                                 </label>
                             @empty
-                                <p class="text-sm text-gray-500">Aucune organisation régionale.</p>
+                                <p class="text-sm text-gray-500">Aucune organisation de même niveau.</p>
                             @endforelse
                         </div>
                     </div>
 
                     <div>
-                        <p class="mb-2 text-sm font-medium">Local</p>
+                        <p class="mb-2 text-sm font-medium">Niveau inférieur</p>
                         <div class="flex flex-col gap-1" data-column="local">
                             @if ($locals->isNotEmpty())
                                 <button type="button" data-select-all
@@ -181,13 +181,13 @@
                                 </button>
                             @endif
                             @forelse ($locals as $local)
-                                <label data-region-id="{{ $local->parent_id }}"
+                                <label data-region-id="{{ $local->parent_id_at_level }}"
                                     class="cursor-pointer select-none rounded-md border border-gray-300 px-3 py-1 text-sm has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
                                     <input type="checkbox" name="local_ids[]" value="{{ $local->id }}" class="hidden">
-                                    {{ $local->name }}
+                                    {{ $local->name }} <span class="text-xs opacity-60">({{ $local->level->label() }})</span>
                                 </label>
                             @empty
-                                <p class="text-sm text-gray-500">Aucune organisation locale.</p>
+                                <p class="text-sm text-gray-500">Aucune organisation de niveau inférieur.</p>
                             @endforelse
                         </div>
                     </div>
@@ -255,7 +255,7 @@
                 const assistantLocal = form.querySelector('[data-assistant="local"]');
                 const assistantRole = form.querySelector('[data-assistant="role"]');
 
-                // Local id => region id; a regional organization is its own region.
+                // Lower-level id => its same-level ancestor id; a same-level organization is its own.
                 const regionOfLocal = new Map(Array.from(localLabels).map((label) =>
                     [label.querySelector('input').value, label.dataset.regionId]));
                 const regionOf = (orgId) => regionOfLocal.get(orgId) ?? orgId;
@@ -369,13 +369,16 @@
                         title.textContent = `Filtre « ${button.dataset.name} »`;
                         acceptButton.textContent = 'Accepter la modification';
 
+                        // An organization saved in either column (e.g. a region from before the columns
+                        // followed the visitor's level) is checked wherever it now appears.
+                        const savedIds = [...regionIds, ...localIds];
                         regionCheckboxes.forEach((checkbox) => {
-                            checkbox.checked = regionIds.includes(checkbox.value);
+                            checkbox.checked = savedIds.includes(checkbox.value);
                         });
                         applyRegionFilter();
 
                         form.querySelectorAll('input[name="local_ids[]"]').forEach((checkbox) => {
-                            checkbox.checked = localIds.includes(checkbox.value);
+                            checkbox.checked = savedIds.includes(checkbox.value);
                         });
 
                         form.querySelectorAll('input[name="roles[]"]').forEach((checkbox) => {

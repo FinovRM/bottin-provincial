@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\OrganizationLevel;
 use App\Models\Member;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,7 +39,7 @@ class PersonalFilterTest extends TestCase
         $tree = $this->tree();
         $this->addRole($tree['local1'], 'Bénévole Un', 'benevole1@example.com');
 
-        $response = $this->actingAs($this->viewerOf($tree['provincial']), 'member')->post('/profil/filtres', [
+        $response = $this->actingAs($this->viewerOf($tree['region1']), 'member')->post('/profil/filtres', [
             'name' => 'Mon filtre',
             'description' => 'Une description',
             'region_ids' => [$tree['region1']->id],
@@ -48,7 +49,7 @@ class PersonalFilterTest extends TestCase
         $response->assertRedirect(route('profile'));
         $this->assertDatabaseHas('personal_filters', [
             'filterable_type' => Member::class,
-            'filterable_id' => $this->viewerOf($tree['provincial'])->id,
+            'filterable_id' => $this->viewerOf($tree['region1'])->id,
             'name' => 'Mon filtre',
             'description' => 'Une description',
         ]);
@@ -78,14 +79,14 @@ class PersonalFilterTest extends TestCase
     public function test_a_responsable_can_update_their_own_personal_filters_selections(): void
     {
         $tree = $this->tree();
-        $filter = $this->viewerOf($tree['provincial'])->personalFilters()->create([
+        $filter = $this->viewerOf($tree['region1'])->personalFilters()->create([
             'name' => 'Mon filtre',
             'region_ids' => [$tree['region1']->id],
         ]);
 
         $this->addRole($tree['local3'], 'Trésorière', 'tresoriere@example.com', 'Trésorier');
 
-        $response = $this->actingAs($this->viewerOf($tree['provincial']), 'member')->put("/profil/filtres/{$filter->id}", [
+        $response = $this->actingAs($this->viewerOf($tree['region1']), 'member')->put("/profil/filtres/{$filter->id}", [
             'region_ids' => [$tree['region2']->id],
             'local_ids' => [$tree['local3']->id],
             'roles' => ['Trésorier'],
@@ -216,16 +217,39 @@ class PersonalFilterTest extends TestCase
         $this->assertSame(0, $viewer->personalFilters()->count());
     }
 
-    public function test_a_local_visitor_sees_regions_only_in_the_selection_assistant(): void
+    public function test_the_filter_offers_the_visitors_own_level_then_every_level_below(): void
     {
         $tree = $this->tree();
-        $this->addRole($tree['region1'], 'Directeur', 'directeur@example.com', 'Directeur régional');
+        $tournoi = Organization::factory()->create(['name' => 'Tournoi 1', 'parent_id' => $tree['local1']->id, 'level' => OrganizationLevel::Sublocal]);
 
-        $response = $this->actingAs($this->viewerOf($tree['local1']), 'member')->get('/profil');
+        // Provincial visitor: the provincial itself, then regions, locals and sous-locals alike.
+        $this->actingAs($this->viewerOf($tree['provincial']), 'member')->get('/profil')
+            ->assertOk()
+            ->assertSeeInOrder(['Même niveau', 'Niveau inférieur', 'Contenu du filtre personnalisé', 'Même niveau', 'Provincial', 'Niveau inférieur'])
+            ->assertSee('data-region-option="'.$tree['provincial']->id.'"', false)
+            ->assertDontSee('data-region-option="'.$tree['region1']->id.'"', false)
+            ->assertSee('value="'.$tree['region1']->id.'"', false)
+            ->assertSee('<input type="checkbox" name="local_ids[]" value="'.$tournoi->id.'"', false)
+            // Every lower-level organization is tagged with its same-level ancestor.
+            ->assertSee('<option value="'.$tournoi->id.'" data-parent-id="'.$tree['provincial']->id.'">Tournoi 1 (Sous-local)</option>', false);
 
-        $response->assertOk();
-        $response->assertSee('<option value="'.$tree['region1']->id.'">Région 1</option>', false);
-        $response->assertDontSee('data-region-option="', false);
-        $response->assertDontSee('Directeur régional');
+        // A provincial visitor can save a filter on a sous-local organization.
+        $this->actingAs($this->viewerOf($tree['provincial']), 'member')->post('/profil/filtres', [
+            'name' => 'Tournois',
+            'local_ids' => [$tournoi->id],
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_local_visitor_sees_locals_as_their_level_and_sous_locals_below(): void
+    {
+        $tree = $this->tree();
+        $tournoi = Organization::factory()->create(['name' => 'Tournoi 1', 'parent_id' => $tree['local1']->id, 'level' => OrganizationLevel::Sublocal]);
+
+        $this->actingAs($this->viewerOf($tree['local1']), 'member')->get('/profil')
+            ->assertOk()
+            ->assertSee('data-region-option="'.$tree['local3']->id.'"', false)
+            ->assertDontSee('data-region-option="'.$tree['region1']->id.'"', false)
+            ->assertSee('<label data-region-id="'.$tree['local1']->id.'"', false)
+            ->assertSee('Tournoi 1');
     }
 }

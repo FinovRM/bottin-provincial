@@ -10,6 +10,7 @@ use App\Models\PersonalFilter;
 use App\Support\ViewerScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -95,22 +96,34 @@ class ProfileController extends Controller
 
     /**
      * The choices a personal filter may hold: only what the visitor's role may see.
-     * The assistant's region dropdown also offers the regions above visible locals,
-     * to narrow them down, but those regions can't be chosen in the filter itself.
+     * "Même niveau": the organizations at the visitor's own level. "Niveau inférieur":
+     * every organization below that level, at any depth — each tagged with its
+     * same-level ancestor (as parent_id_at_level) for the selection assistant.
      *
-     * @return array{regions: \Illuminate\Support\Collection, assistantRegions: \Illuminate\Support\Collection, locals: \Illuminate\Support\Collection, roles: \Illuminate\Support\Collection, roleOrganizationIds: \Illuminate\Support\Collection}
+     * @return array{regions: Collection, assistantRegions: Collection, locals: Collection, roles: Collection, roleOrganizationIds: Collection}
      */
     private function filterChoices(): array
     {
         [$scopedOrganizations] = ViewerScope::resolve();
 
-        $locals = $scopedOrganizations->where('level', OrganizationLevel::Local)->sortBy('name');
-        $regions = $scopedOrganizations->where('level', OrganizationLevel::Regional)->sortBy('name');
+        // Several roles and none chosen: a local member's access.
+        $sameLevel = ViewerScope::ownOrganization()?->level ?? OrganizationLevel::Local;
 
-        $assistantRegions = $regions
-            ->merge(Organization::whereIn('id', $locals->pluck('parent_id')->filter()->unique())->get())
-            ->unique('id')
+        $regions = $scopedOrganizations->where('level', $sameLevel)->sortBy('name');
+
+        $byId = $scopedOrganizations->keyBy('id');
+        $locals = $scopedOrganizations
+            ->filter(fn (Organization $organization) => $organization->level->rank() > $sameLevel->rank())
+            ->each(function (Organization $organization) use ($byId, $sameLevel) {
+                $ancestor = $organization;
+                while ($ancestor && $ancestor->level !== $sameLevel) {
+                    $ancestor = $byId->get($ancestor->parent_id);
+                }
+                $organization->parent_id_at_level = $ancestor?->id;
+            })
             ->sortBy('name');
+
+        $assistantRegions = $regions;
 
         $memberRoles = MemberRole::whereIn('organization_id', $scopedOrganizations->pluck('id'))
             ->get(['role', 'organization_id']);
