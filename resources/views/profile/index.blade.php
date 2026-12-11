@@ -181,7 +181,7 @@
                                 </button>
                             @endif
                             @forelse ($locals as $local)
-                                <label data-region-id="{{ $local->parent_id_at_level }}"
+                                <label data-region-id="{{ $local->parent_id_at_level }}" data-ancestor-ids="{{ json_encode($local->ancestor_ids) }}"
                                     class="cursor-pointer select-none rounded-md border border-gray-300 px-3 py-1 text-sm has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
                                     <input type="checkbox" name="local_ids[]" value="{{ $local->id }}" class="hidden">
                                     {{ $local->name }} <span class="text-xs opacity-60">({{ $local->level->label() }})</span>
@@ -260,6 +260,11 @@
                     [label.querySelector('input').value, label.dataset.regionId]));
                 const regionOf = (orgId) => regionOfLocal.get(orgId) ?? orgId;
 
+                // Lower-level id => its ancestors' ids; "under" includes the organization itself.
+                const ancestorsOf = new Map(Array.from(localLabels).map((label) =>
+                    [label.querySelector('input').value, JSON.parse(label.dataset.ancestorIds || '[]').map(String)]));
+                const isUnder = (orgId, rootId) => orgId === rootId || (ancestorsOf.get(orgId) ?? []).includes(rootId);
+
                 const roleOrgIds = new Map(Array.from(roleLabels).map((label) =>
                     [label.querySelector('input').value, JSON.parse(label.dataset.roleOrgIds || '[]').map(String)]));
 
@@ -278,16 +283,17 @@
 
                     localLabels.forEach((label) => {
                         const id = label.querySelector('input').value;
+                        // The chosen lower-level organization and everything below it.
                         label.hidden = (region && label.dataset.regionId !== region)
-                            || (local && id !== local)
-                            || (roleOrgs && ! roleOrgs.includes(id));
+                            || (local && ! isUnder(id, local))
+                            || (roleOrgs && ! roleOrgs.some((orgId) => isUnder(orgId, id)));
                     });
 
                     roleLabels.forEach((label) => {
                         const value = label.querySelector('input').value;
                         const orgs = roleOrgIds.get(value) ?? [];
                         label.hidden = (region && ! orgs.some((orgId) => regionOf(orgId) === region))
-                            || (local && ! orgs.includes(local))
+                            || (local && ! orgs.some((orgId) => isUnder(orgId, local)))
                             || (role && value !== role);
                     });
                 }

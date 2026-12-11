@@ -98,7 +98,8 @@ class ProfileController extends Controller
      * The choices a personal filter may hold: only what the visitor's role may see.
      * "Même niveau": the organizations at the visitor's own level. "Niveau inférieur":
      * every organization below that level, at any depth — each tagged with its
-     * same-level ancestor (as parent_id_at_level) for the selection assistant.
+     * same-level ancestor (parent_id_at_level) and all its ancestors up to it
+     * (ancestor_ids) for the selection assistant.
      *
      * @return array{regions: Collection, assistantRegions: Collection, locals: Collection, roles: Collection, roleOrganizationIds: Collection}
      */
@@ -115,11 +116,18 @@ class ProfileController extends Controller
         $locals = $scopedOrganizations
             ->filter(fn (Organization $organization) => $organization->level->rank() > $sameLevel->rank())
             ->each(function (Organization $organization) use ($byId, $sameLevel) {
-                $ancestor = $organization;
-                while ($ancestor && $ancestor->level !== $sameLevel) {
+                // Its ancestors up to (and including) the same-level one.
+                $ancestorIds = [];
+                $ancestor = $byId->get($organization->parent_id);
+                while ($ancestor && $ancestor->level->rank() >= $sameLevel->rank()) {
+                    $ancestorIds[] = $ancestor->id;
+                    if ($ancestor->level === $sameLevel) {
+                        break;
+                    }
                     $ancestor = $byId->get($ancestor->parent_id);
                 }
-                $organization->parent_id_at_level = $ancestor?->id;
+                $organization->ancestor_ids = $ancestorIds;
+                $organization->parent_id_at_level = $ancestor?->level === $sameLevel ? $ancestor->id : null;
             })
             ->sortBy('name');
 
