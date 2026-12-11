@@ -23,6 +23,7 @@ class DashboardController extends Controller
         $localId = $request->string('local_id')->trim()->toString();
         $role = $request->string('role')->trim()->toString();
         $myDirection = $request->boolean('my_direction');
+        $myLevel = $request->boolean('my_level');
         $myOrganization = $request->boolean('my_organization');
         $personalFilterId = $request->string('personal_filter_id')->trim()->toString();
 
@@ -31,21 +32,17 @@ class DashboardController extends Controller
         $personalFilter = $personalFilterId !== '' ? $this->ownPersonalFilter($personalFilterId) : null;
 
         $memberRoles = $this->filteredMemberRoles(
-            $query, $regionId, $localId, $role, $myDirection, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
+            $query, $regionId, $localId, $role, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
         );
 
-        $allLocals = $scopedOrganizations->where('level', OrganizationLevel::Local);
-        $locals = $allLocals
-            ->when($regionId !== '', fn ($locals) => $locals->where('parent_id', (int) $regionId))
-            ->sortBy('name');
-
-        // Every region with at least one visible local, plus any region directly
-        // visible on its own — not just regions the viewer sees as an organization.
-        $regionIdsWithLocals = $allLocals->pluck('parent_id')->filter()->unique();
-        $regions = $scopedOrganizations->where('level', OrganizationLevel::Regional)
-            ->merge(Organization::whereIn('id', $regionIdsWithLocals)->get())
-            ->unique('id')
-            ->sortBy('name');
+        // "Même niveau" / "Niveau inférieur" follow the viewer: their own level, then the one right below.
+        [$sameLevel, $lowerLevel] = $this->levels();
+        $regions = $scopedOrganizations->where('level', $sameLevel)->sortBy('name');
+        $locals = $lowerLevel
+            ? $scopedOrganizations->where('level', $lowerLevel)
+                ->when($regionId !== '', fn ($locals) => $locals->where('parent_id', (int) $regionId))
+                ->sortBy('name')
+            : collect();
 
         $roles = MemberRole::whereIn('organization_id', $scopedOrganizations->pluck('id'))
             ->distinct()
@@ -58,8 +55,11 @@ class DashboardController extends Controller
             'locals' => $locals,
             'roles' => $roles,
             'showRegionFilter' => $regions->count() > 1,
-            'showLocalFilter' => $allLocals->count() > 1 || $regions->count() > 0,
+            'showLocalFilter' => $locals->isNotEmpty(),
+            'regionLabel' => 'Même niveau',
+            'localLabel' => 'Niveau inférieur',
             'showMyDirectionFilter' => $directionOrganizations->isNotEmpty(),
+            'showMyLevelFilter' => ViewerScope::ownOrganization() !== null,
             'showMyOrganizationFilter' => ViewerScope::ownOrganization() !== null,
             'personalFilters' => $this->ownPersonalFilters(),
             'query' => $query,
@@ -67,6 +67,7 @@ class DashboardController extends Controller
             'localId' => $localId,
             'role' => $role,
             'myDirection' => $myDirection,
+            'myLevel' => $myLevel,
             'myOrganization' => $myOrganization,
             'personalFilterId' => $personalFilterId,
             'identity' => ViewerScope::identity(),
@@ -80,6 +81,7 @@ class DashboardController extends Controller
         $localId = $request->string('local_id')->trim()->toString();
         $role = $request->string('role')->trim()->toString();
         $myDirection = $request->boolean('my_direction');
+        $myLevel = $request->boolean('my_level');
         $myOrganization = $request->boolean('my_organization');
         $personalFilterId = $request->string('personal_filter_id')->trim()->toString();
 
@@ -88,7 +90,7 @@ class DashboardController extends Controller
         $personalFilter = $personalFilterId !== '' ? $this->ownPersonalFilter($personalFilterId) : null;
 
         $memberRoles = $this->filteredMemberRoles(
-            $query, $regionId, $localId, $role, $myDirection, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
+            $query, $regionId, $localId, $role, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
         );
 
         return response()->streamDownload(function () use ($memberRoles) {
@@ -120,6 +122,7 @@ class DashboardController extends Controller
         string $localId,
         string $role,
         bool $myDirection,
+        bool $myLevel,
         bool $myOrganization,
         Collection $scopedOrganizations,
         Collection $directionOrganizations,
@@ -139,11 +142,15 @@ class DashboardController extends Controller
             if (! empty($personalFilter->roles)) {
                 $memberRoles->whereIn('role', $personalFilter->roles);
             }
-        } elseif ($myDirection || $myOrganization) {
-            // "Mon parent" and "Mon organisation" replace the usual scope entirely:
-            // only the organization(s) immediately above and/or the viewer's own.
+        } elseif ($myDirection || $myLevel || $myOrganization) {
+            // "Mon parent", "Mon niveau" and "Mon organisation" replace the usual scope entirely:
+            // only the organization(s) immediately above, those at the viewer's own level,
+            // and/or the viewer's own.
             $memberRoles->whereIn('organization_id', collect()
                 ->when($myDirection, fn ($ids) => $ids->merge($directionOrganizations->pluck('id')))
+                ->when($myLevel && ViewerScope::ownOrganization(), fn ($ids) => $ids->merge(
+                    $scopedOrganizations->where('level', ViewerScope::ownOrganization()->level)->pluck('id')
+                ))
                 ->when($myOrganization, fn ($ids) => $ids->push(ViewerScope::ownOrganization()?->id))
                 ->filter());
         } else {
@@ -230,6 +237,19 @@ class DashboardController extends Controller
             ->where('filterable_id', $principal->id)
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * The viewer's own level and the one right below it (null at the lowest
+     * level). Several roles and none chosen: a local member's access.
+     *
+     * @return array{0: OrganizationLevel, 1: ?OrganizationLevel}
+     */
+    private function levels(): array
+    {
+        $sameLevel = ViewerScope::ownOrganization()?->level ?? OrganizationLevel::Local;
+
+        return [$sameLevel, $sameLevel->childLevel()];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\OrganizationLevel;
 use App\Models\Member;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,25 +111,52 @@ class QueryScopeTest extends TestCase
         $response->assertDontSee('Membre Provincial');
     }
 
-    public function test_a_local_member_can_filter_by_a_region_it_has_no_direct_visibility_into(): void
+    public function test_a_local_member_filters_on_their_own_level_then_the_level_below(): void
     {
         $tree = $this->tree();
         $viewer = $this->addRole($tree['local2'], 'Viewer Local 2', 'l2@example.com');
         $this->addRole($tree['local1'], 'Membre Local 1', 'l1@example.com');
         $this->addRole($tree['local3'], 'Membre Local 3', 'l3@example.com');
+        $tournoi = Organization::factory()->create(['name' => 'Tournoi de Local 3', 'parent_id' => $tree['local3']->id, 'level' => OrganizationLevel::Sublocal]);
+        $this->addRole($tournoi, 'Membre Tournoi', 'tournoi@example.com');
 
         $this->loginAsMember($viewer->email);
 
-        // region2 is not this member's own direction (that's region1) — the filter
-        // should still list it, since it has locals the member can already see.
-        $response = $this->get('/bottin/membres');
-        $response->assertOk();
-        $response->assertSee('Région 2');
+        // "Même niveau" lists local organizations (not regions); "Niveau inférieur" their sous-locals.
+        $this->get('/bottin/membres')->assertOk()
+            ->assertSeeInOrder(['Mon niveau', 'Même niveau', 'Local 3', 'Niveau inférieur', 'Tournoi de Local 3'])
+            ->assertDontSee('<option value="'.$tree['region2']->id.'"', false);
 
-        $filtered = $this->get('/bottin/membres?region_id='.$tree['region2']->id);
-        $filtered->assertOk();
+        $filtered = $this->get('/bottin/membres?region_id='.$tree['local3']->id);
         $filtered->assertSee('Membre Local 3');
+        $filtered->assertSee('Membre Tournoi');
         $filtered->assertDontSee('Membre Local 1');
+
+        $lower = $this->get('/bottin/membres?local_id='.$tournoi->id);
+        $lower->assertSee('Membre Tournoi');
+        $lower->assertDontSee('Membre Local 3');
+    }
+
+    public function test_mon_niveau_shows_the_members_of_every_organization_at_the_viewers_level(): void
+    {
+        $tree = $this->tree();
+        $viewer = $this->addRole($tree['region1'], 'Viewer Région 1', 'vr1@example.com');
+        $this->addRole($tree['region2'], 'Membre Région 2', 'r2@example.com');
+        $this->addRole($tree['local1'], 'Membre Local 1', 'l1@example.com');
+        $this->addRole($tree['provincial'], 'Membre Provincial', 'p@example.com');
+
+        $this->loginAsMember($viewer->email);
+
+        $response = $this->get('/bottin/membres?my_level=1');
+        $response->assertOk();
+        $response->assertSee('Viewer Région 1');
+        $response->assertSee('Membre Région 2');
+        $response->assertDontSee('Membre Local 1');
+        $response->assertDontSee('Membre Provincial');
+
+        $csv = $this->get('/bottin/membres/exporter?my_level=1')->streamedContent();
+        $this->assertStringContainsString('Membre Région 2', $csv);
+        $this->assertStringNotContainsString('Membre Local 1', $csv);
     }
 
     public function test_a_regional_member_sees_every_region_and_every_local_organization_but_not_provincial_by_default(): void

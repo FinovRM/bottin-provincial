@@ -22,7 +22,7 @@
 
     @if ($showRegionFilter)
         <div class="mb-4">
-            <label for="filter_region_id" class="block text-sm font-medium">Région</label>
+            <label for="filter_region_id" class="block text-sm font-medium">{{ $regionLabel ?? 'Région' }}</label>
             <select id="filter_region_id" name="region_id" onchange="this.form.submit()"
                 class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                 <option value="">Toutes</option>
@@ -37,7 +37,7 @@
 
     @if ($showLocalFilter)
         <div class="mb-6">
-            <label for="filter_local_id" class="block text-sm font-medium">Local</label>
+            <label for="filter_local_id" class="block text-sm font-medium">{{ $localLabel ?? 'Local' }}</label>
             <select id="filter_local_id" name="local_id" onchange="this.form.submit()"
                 class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                 <option value="">Tous</option>
