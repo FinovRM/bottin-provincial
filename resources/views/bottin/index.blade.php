@@ -10,10 +10,22 @@
         'backgroundImage' => asset('images/logo-hockey-quebec.avif'),
     ])
 
-    @if ($assistant)
+    @if ($groups)
         <section id="search-assistant" class="mb-8 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            @include('partials.selection-assistant', ['title' => 'Assistant de recherche', ...$assistant])
-            <p data-assistant-empty hidden class="text-sm text-gray-500">Aucune organisation ne respecte tous les critères de recherche.</p>
+            <h3 class="text-lg font-semibold text-gray-900">Assistant de recherche</h3>
+            <p class="mb-3 text-sm text-gray-700">Affiche seulement les organisations qui respectent tous les critères de recherche</p>
+            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                    <label for="assistant-group" class="mb-2 block text-sm font-medium">Groupe</label>
+                    <select id="assistant-group" data-assistant="group" class="w-full rounded-md border border-gray-300 bg-white px-3 py-1 text-sm">
+                        <option value="">Tous</option>
+                        @foreach ($groups as $group)
+                            <option value="{{ $group->id }}">{{ $group->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <p data-assistant-empty hidden class="mt-3 text-sm text-gray-500">Aucune organisation ne respecte tous les critères de recherche.</p>
         </section>
     @endif
 
@@ -48,25 +60,33 @@
                                 </div>
                             </div>
 
-                            @if ($regional->children->isNotEmpty())
+                            @php($lower = $groups ? $lowerOrganizations[$regional->id] : $regional->children->map(fn ($local) => ['organization' => $local, 'depth' => 0, 'parent_id' => $regional->id])->all())
+                            @php([$singular, $plural] = $groups ? ['organisation de niveau inférieur', 'organisations de niveau inférieur'] : ['organisation locale', 'organisations locales'])
+                            @if ($lower)
                                 <details class="group">
                                     <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-gray-500">
-                                        <span data-local-count data-singular="organisation locale" data-plural="organisations locales">
-                                            {{ $regional->children->count() }}
-                                            {{ $regional->children->count() > 1 ? 'organisations locales' : 'organisation locale' }}
+                                        <span data-local-count data-singular="{{ $singular }}" data-plural="{{ $plural }}">
+                                            {{ count($lower) }}
+                                            {{ count($lower) > 1 ? $plural : $singular }}
                                         </span>
                                         <svg class="h-4 w-4 shrink-0 text-gray-400 transition group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                         </svg>
                                     </summary>
                                     <ul class="mt-2 max-h-48 space-y-0.5 overflow-y-auto border-t border-gray-100 pt-2 text-sm text-gray-700">
-                                        @foreach ($regional->children as $local)
-                                            <li class="rounded px-1.5 py-1 odd:bg-gray-50" data-org-id="{{ $local->id }}" data-parent-id="{{ $regional->id }}" data-group-id="{{ $local->role_group_id }}">@include('partials.organization-name', ['organization' => $local])</li>
+                                        @foreach ($lower as $entry)
+                                            <li class="rounded px-1.5 py-1 odd:bg-gray-50" style="padding-left: {{ 0.375 + $entry['depth'] * 1.25 }}rem"
+                                                data-org-id="{{ $entry['organization']->id }}" data-parent-id="{{ $entry['parent_id'] }}" data-group-id="{{ $entry['organization']->role_group_id }}">
+                                                @include('partials.organization-name', ['organization' => $entry['organization']])
+                                                @if ($entry['depth'] > 0)
+                                                    <span class="text-xs text-gray-400">({{ $entry['organization']->level->label() }})</span>
+                                                @endif
+                                            </li>
                                         @endforeach
                                     </ul>
                                 </details>
                             @else
-                                <p class="text-sm text-gray-400">Aucune organisation locale.</p>
+                                <p class="text-sm text-gray-400">{{ $groups ? 'Aucune organisation de niveau inférieur.' : 'Aucune organisation locale.' }}</p>
                             @endif
                         </div>
                     @endforeach
@@ -77,62 +97,35 @@
         <p class="text-gray-500">Aucune organisation n'a encore été inscrite.</p>
     @endforelse
 
-    @if ($assistant)
+    @if ($groups)
         <script>
             (() => {
                 const assistant = document.getElementById('search-assistant');
-                const select = (name) => assistant.querySelector(`[data-assistant="${name}"]`);
-                const [sameSelect, lowerSelect, roleSelect, groupSelect] = ['region', 'local', 'role', 'group'].map(select);
-                const roleOrgIds = new Map(Object.entries(@json($assistant['roleOrganizationIds'])).map(([role, ids]) => [role, ids.map(String)]));
+                const groupSelect = assistant.querySelector('[data-assistant="group"]');
 
-                const nodes = Array.from(document.querySelectorAll('[data-org-id]'));
-                const parentOf = new Map(nodes.map((node) => [node.dataset.orgId, node.dataset.parentId]));
-                // An organization is under another when it is that organization or one of its descendants.
-                const isUnder = (id, rootId) => {
-                    for (let current = id; current; current = parentOf.get(current)) {
-                        if (current === rootId) return true;
-                    }
-                    return false;
-                };
+                groupSelect.addEventListener('change', () => {
+                    const group = groupSelect.value;
+                    let anyShown = false;
 
-                // "Même niveau" narrows the "Niveau inférieur" menu, as in the profile's assistant.
-                sameSelect.addEventListener('change', () => {
-                    Array.from(lowerSelect.options).forEach((option) => {
-                        option.hidden = option.value !== '' && sameSelect.value !== '' && option.dataset.parentId !== sameSelect.value;
-                    });
-                    if (lowerSelect.selectedOptions[0]?.hidden) lowerSelect.value = '';
-                    apply();
-                });
-                [lowerSelect, roleSelect, groupSelect].forEach((menu) => menu.addEventListener('change', apply));
-
-                function apply() {
-                    const same = sameSelect.value, lower = lowerSelect.value, role = roleSelect.value, group = groupSelect.value;
-                    const active = Boolean(same || lower || role || group);
-                    const roleOrgs = role ? (roleOrgIds.get(role) ?? []) : null;
-                    const matches = (node) => {
-                        const id = node.dataset.orgId;
-                        return (! same || isUnder(id, same))
-                            && (! lower || isUnder(id, lower))
-                            && (! roleOrgs || roleOrgs.includes(id))
-                            && (! group || node.dataset.groupId === group);
-                    };
-
-                    // A matching organization shows with the organizations above it.
-                    const shown = new Set();
-                    nodes.filter((node) => ! active || matches(node)).forEach((node) => {
-                        for (let current = node.dataset.orgId; current; current = parentOf.get(current)) shown.add(current);
-                    });
-                    nodes.forEach((node) => node.hidden = ! shown.has(node.dataset.orgId));
-
+                    // The lower-level organizations of the chosen group; a regional card
+                    // (and its provincial section) stays while it holds one of them.
                     document.querySelectorAll('[data-local-count]').forEach((count) => {
                         const details = count.closest('details');
+                        const items = details.querySelectorAll('li[data-org-id]');
+                        items.forEach((item) => item.hidden = group !== '' && item.dataset.groupId !== group);
                         const visible = details.querySelectorAll('li[data-org-id]:not([hidden])').length;
                         count.textContent = `${visible} ${visible > 1 ? count.dataset.plural : count.dataset.singular}`;
-                        details.hidden = visible === 0;
-                        details.open = active && visible > 0;
+                        details.open = group !== '' && visible > 0;
                     });
-                    assistant.querySelector('[data-assistant-empty]').hidden = shown.size > 0;
-                }
+                    document.querySelectorAll('div[data-org-id]').forEach((card) => {
+                        card.hidden = group !== '' && ! card.querySelector('li[data-org-id]:not([hidden])');
+                        anyShown ||= ! card.hidden;
+                    });
+                    document.querySelectorAll('section[data-org-id]').forEach((section) => {
+                        section.hidden = group !== '' && ! section.querySelector('div[data-org-id]:not([hidden])');
+                    });
+                    assistant.querySelector('[data-assistant-empty]').hidden = group === '' || anyShown;
+                });
             })();
         </script>
     @endif

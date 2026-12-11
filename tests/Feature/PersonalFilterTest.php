@@ -265,18 +265,23 @@ class PersonalFilterTest extends TestCase
             ->assertSee('data-group-id="'.$tree['local1']->role_group_id.'"', false);
     }
 
-    public function test_the_home_page_shows_the_search_assistant_once_logged_in(): void
+    public function test_the_home_page_shows_every_lower_organization_and_a_group_assistant_once_logged_in(): void
     {
         $tree = $this->tree();
+        $tournoi = Organization::factory()->create(['name' => 'Tournoi 1', 'parent_id' => $tree['local1']->id, 'level' => OrganizationLevel::Sublocal]);
+        $this->inRoleGroup($tree['region1'], name: 'Région');
         $this->inRoleGroup($tree['local1'], name: 'AHM');
-        $this->addRole($tree['local1'], 'Bénévole Un', 'benevole1@example.com');
+        $this->inRoleGroup($tournoi, name: 'Tournoi');
 
-        $this->get('/')->assertOk()->assertDontSee('Assistant de recherche');
+        $this->get('/')->assertOk()->assertDontSee('Assistant de recherche')->assertDontSee('Tournoi 1');
 
-        $this->actingAs($this->viewerOf($tree['region1']), 'member')->get('/')
+        $response = $this->actingAs($this->viewerOf($tree['region1']), 'member')->get('/');
+        $this->assertMatchesRegularExpression('/2\s+organisations de niveau inférieur/u', $response->getContent());
+        $response
             ->assertOk()
-            ->assertSeeInOrder(['Bottin des organisations', 'Assistant de recherche', 'Même niveau', 'Niveau inférieur', 'Rôle', 'Groupe', 'AHM', 'Provincial'])
-            ->assertSee('<option value="Bénévole">Bénévole</option>', false)
-            ->assertSee('data-org-id="'.$tree['local1']->id.'" data-parent-id="'.$tree['region1']->id.'" data-group-id="'.$tree['local1']->role_group_id.'"', false);
+            ->assertSeeInOrder(['Assistant de recherche', 'Groupe', 'AHM', 'Tournoi', 'Provincial', 'Région 1', 'Local 1', 'Tournoi 1', '(Sous-local)'])
+            ->assertDontSee('<option value="'.$tree['region1']->role_group_id.'">Région</option>', false)
+            ->assertDontSee('data-assistant="role"', false)
+            ->assertSee('data-org-id="'.$tournoi->id.'" data-parent-id="'.$tree['local1']->id.'" data-group-id="'.$tournoi->role_group_id.'"', false);
     }
 }
