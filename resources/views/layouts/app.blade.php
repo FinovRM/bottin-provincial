@@ -48,6 +48,7 @@
                             </form>
                         @else
                             <a href="{{ route('login') }}" class="text-gray-700 hover:underline">Connexion</a>
+                            @include('partials.help-icon')
                         @endif
                     </nav>
                 </div>

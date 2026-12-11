@@ -300,12 +300,12 @@ class OrganizationHierarchyTest extends TestCase
         $this->assertDatabaseMissing('organizations', ['name' => 'Hacked']);
     }
 
-    public function test_the_public_bottin_lists_the_organization_tree(): void
+    public function test_the_bottin_lists_the_organization_tree_once_logged_in(): void
     {
         $provincial = Organization::factory()->provincial()->create(['name' => 'Bureau provincial']);
         Organization::factory()->regional($provincial)->create(['name' => 'Région 1']);
 
-        $response = $this->get('/');
+        $response = $this->actingAs($this->viewerOf($provincial), 'member')->get('/');
 
         $response->assertOk();
         $response->assertSee('Bureau provincial');

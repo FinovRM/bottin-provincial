@@ -12,15 +12,29 @@ class BottinHomeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_guest_sees_organization_names_without_links(): void
+    public function test_a_guest_sees_no_organizations_but_the_help_message_and_icon(): void
     {
         $provincial = Organization::factory()->provincial()->create(['name' => 'Provincial X']);
 
         $response = $this->get('/');
 
-        $response->assertSee('Provincial X');
+        $response->assertOk();
+        $response->assertDontSee('Provincial X');
         $response->assertDontSee(route('bottin.organization-members', $provincial), false);
         $response->assertDontSee('Visiteur :');
+        $response->assertSee('pour obtenir toutes les informations contextuelles pertinentes.');
+        $response->assertSeeInOrder(['Connexion', 'data-open-help', 'Il faut se connecter pour avoir accès au bottin.', 'Seules les personnes dont les coordonnées font partie du bottin y ont accès.'], false);
+    }
+
+    public function test_a_logged_in_visitor_sees_no_help_message(): void
+    {
+        $provincial = Organization::factory()->provincial()->create(['name' => 'Provincial X']);
+
+        $response = $this->actingAs($this->viewerOf($provincial), 'member')->get('/');
+
+        $response->assertSee('Provincial X');
+        $response->assertDontSee('informations contextuelles');
+        $response->assertDontSee('data-open-help', false);
     }
 
     public function test_a_logged_in_visitor_gets_links_only_for_organizations_they_may_look_at(): void

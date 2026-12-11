@@ -23,7 +23,10 @@ class BottinController extends Controller
             return redirect()->route('dashboard.properties');
         }
 
-        $provincialOrganizations = Organization::where('level', OrganizationLevel::Provincial)
+        // Not logged in: no organizations, only a message pointing to the help icon.
+        $isGuest = ! $isMember && ! $isResponsable && ! Auth::guard('admin')->check();
+
+        $provincialOrganizations = $isGuest ? collect() : Organization::where('level', OrganizationLevel::Provincial)
             ->with('children.children')
             ->orderBy('name')
             ->get();
@@ -55,6 +58,7 @@ class BottinController extends Controller
         }
 
         return view('bottin.index', [
+            'isGuest' => $isGuest,
             'groups' => $groups,
             'lowerOrganizations' => $lowerOrganizations,
             'provincialOrganizations' => $provincialOrganizations,
