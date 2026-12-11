@@ -44,7 +44,7 @@
             <p class="text-lg font-semibold text-indigo-900">
                 Appuyez sur l'icône
                 <span class="mx-1 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-indigo-700 align-middle text-base font-bold text-indigo-700">?</span>
-                pour appeler votre guide contextuel.
+                pour appeler votre guide contextuel sur chaque page visitée.
             </p>
         </div>
     @endif
