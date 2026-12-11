@@ -22,9 +22,9 @@ class BottinHomeTest extends TestCase
         $response->assertDontSee('Provincial X');
         $response->assertDontSee(route('bottin.organization-members', $provincial), false);
         $response->assertDontSee('Visiteur :');
-        $response->assertSeeInOrder(['Sur chaque page, appuyez sur l', 'pour appeler votre guide contextuel.']);
+        $response->assertSeeInOrder(['Sur cette page...', 'Appuyez sur l', 'pour appeler votre guide contextuel.']);
         $this->get('/connexion')->assertSee('data-open-help', false)->assertSee('Aide contextuelle à venir...');
-        $response->assertSeeInOrder(['Connexion', 'data-open-help', 'Sur cette page...', 'Il faut se connecter pour avoir accès au bottin.', 'Seules les personnes dont les coordonnées sont dans le bottin peuvent se connecter. Au besoin, communiquez avec le responsable de votre organisation pour vérifier si vous devriez y être ajouté.'], false);
+        $response->assertSeeInOrder(['Connexion', 'data-open-help', 'Sur cette page...', 'Il faut se connecter pour avoir accès au bottin.', 'Seules les personnes dont les coordonnées sont dans le bottin peuvent se connecter.</p>', '<p>Au besoin, communiquez avec le responsable de votre organisation pour vérifier si vous devriez y être ajouté.'], false);
     }
 
     public function test_a_logged_in_visitor_sees_no_help_message(): void

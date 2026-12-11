@@ -5,7 +5,8 @@
 @if ($isGuest)
     @section('help')
         <p>Il faut se connecter pour avoir accès au bottin.</p>
-        <p>Seules les personnes dont les coordonnées sont dans le bottin peuvent se connecter. Au besoin, communiquez avec le responsable de votre organisation pour vérifier si vous devriez y être ajouté.</p>
+        <p>Seules les personnes dont les coordonnées sont dans le bottin peuvent se connecter.</p>
+        <p>Au besoin, communiquez avec le responsable de votre organisation pour vérifier si vous devriez y être ajouté.</p>
         <p><a href="{{ route('login') }}" class="font-medium text-gray-900 underline">Connexion</a></p>
     @endsection
 @endif
@@ -39,8 +40,9 @@
 
     @if ($isGuest)
         <div class="mx-auto mt-4 max-w-2xl rounded-xl border-2 border-indigo-200 bg-indigo-50 p-8 text-center shadow-sm">
+            <p class="mb-3 text-xl font-bold text-indigo-900">Sur cette page...</p>
             <p class="text-lg font-semibold text-indigo-900">
-                Sur chaque page, appuyez sur l'icône
+                Appuyez sur l'icône
                 <span class="mx-1 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-indigo-700 align-middle text-base font-bold text-indigo-700">?</span>
                 pour appeler votre guide contextuel.
             </p>
