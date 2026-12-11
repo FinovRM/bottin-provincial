@@ -50,9 +50,14 @@ class BottinController extends Controller
                 }
             }
 
-            // The groups of the organizations below the regional level.
+            // The groups of the organizations below the regional level, and those of
+            // the organizations at the visitor's own level (several roles and none
+            // chosen: a local member's access).
+            $sameLevel = ViewerScope::ownOrganization()?->level ?? OrganizationLevel::Local;
             $groups = RoleGroup::whereIn('id', collect($lowerOrganizations)->flatten(1)
-                ->pluck('organization.role_group_id')->filter()->unique())
+                ->pluck('organization.role_group_id')
+                ->merge(Organization::where('level', $sameLevel)->pluck('role_group_id'))
+                ->filter()->unique())
                 ->orderBy('name')
                 ->get();
         }

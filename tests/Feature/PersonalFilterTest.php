@@ -280,8 +280,23 @@ class PersonalFilterTest extends TestCase
         $response
             ->assertOk()
             ->assertSeeInOrder(['Assistant de recherche', 'Groupe', 'AHM', 'Tournoi', 'Provincial', 'Région 1', 'Local 1', 'Tournoi 1', '(Sous-local)'])
-            ->assertDontSee('<option value="'.$tree['region1']->role_group_id.'">Région</option>', false)
+            ->assertSee('<option value="'.$tree['region1']->role_group_id.'">Région</option>', false)
             ->assertDontSee('data-assistant="role"', false)
             ->assertSee('data-org-id="'.$tournoi->id.'" data-parent-id="'.$tree['local1']->id.'" data-group-id="'.$tournoi->role_group_id.'"', false);
+    }
+
+    public function test_the_home_search_assistant_also_offers_the_groups_at_the_visitors_level(): void
+    {
+        $tree = $this->tree();
+        $this->inRoleGroup($tree['region1'], name: 'Région');
+        $this->inRoleGroup($tree['local1'], name: 'AHM');
+
+        $this->actingAs($this->viewerOf($tree['region1']), 'member')->get('/')
+            ->assertSee('<option value="'.$tree['region1']->role_group_id.'">Région</option>', false)
+            ->assertSee('<option value="'.$tree['local1']->role_group_id.'">AHM</option>', false);
+
+        $this->actingAs($this->viewerOf($tree['local1']), 'member')->get('/')
+            ->assertDontSee('<option value="'.$tree['region1']->role_group_id.'">Région</option>', false)
+            ->assertSee('<option value="'.$tree['local1']->role_group_id.'">AHM</option>', false);
     }
 }

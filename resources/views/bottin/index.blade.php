@@ -129,22 +129,25 @@
                     const group = groupSelect.value;
                     let anyShown = false;
 
-                    // The lower-level organizations of the chosen group; a regional card
-                    // (and its provincial section) stays while it holds one of them.
+                    const inGroup = (node) => group === '' || node.dataset.groupId === group;
+
+                    // The organizations of the chosen group, at any level; a regional card
+                    // or a provincial section also stays while it holds one of them.
                     document.querySelectorAll('[data-local-count]').forEach((count) => {
                         const details = count.closest('details');
-                        const items = details.querySelectorAll('li[data-org-id]');
-                        items.forEach((item) => item.hidden = group !== '' && item.dataset.groupId !== group);
+                        details.querySelectorAll('li[data-org-id]').forEach((item) => item.hidden = ! inGroup(item));
                         const visible = details.querySelectorAll('li[data-org-id]:not([hidden])').length;
                         count.textContent = `${visible} ${visible > 1 ? count.dataset.plural : count.dataset.singular}`;
+                        details.hidden = group !== '' && visible === 0;
                         details.open = group !== '' && visible > 0;
                     });
                     document.querySelectorAll('div[data-org-id]').forEach((card) => {
-                        card.hidden = group !== '' && ! card.querySelector('li[data-org-id]:not([hidden])');
+                        card.hidden = ! inGroup(card) && ! card.querySelector('li[data-org-id]:not([hidden])');
                         anyShown ||= ! card.hidden;
                     });
                     document.querySelectorAll('section[data-org-id]').forEach((section) => {
-                        section.hidden = group !== '' && ! section.querySelector('div[data-org-id]:not([hidden])');
+                        section.hidden = ! inGroup(section) && ! section.querySelector('div[data-org-id]:not([hidden])');
+                        anyShown ||= ! section.hidden;
                     });
                     assistant.querySelector('[data-assistant-empty]').hidden = group === '' || anyShown;
                 });
