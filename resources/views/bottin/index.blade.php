@@ -32,9 +32,9 @@
     @if ($isGuest)
         <div class="mx-auto mt-4 max-w-2xl rounded-xl border-2 border-indigo-200 bg-indigo-50 p-8 text-center shadow-sm">
             <p class="text-lg font-semibold text-indigo-900">
-                Appuyez sur l'icone
+                Sur chaque page, appuyez sur l'icône
                 <span class="mx-1 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-indigo-700 align-middle text-base font-bold text-indigo-700">?</span>
-                pour obtenir toutes les informations contextuelles pertinentes.
+                pour appeler votre guide contextuel.
             </p>
         </div>
     @endif
