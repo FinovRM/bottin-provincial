@@ -295,6 +295,52 @@ class OrganizationGroupTest extends TestCase
         $this->assertStringNotContainsString('Ligue Locale', $csv);
     }
 
+    public function test_a_parent_can_edit_the_name_and_group_of_a_child(): void
+    {
+        $tree = $this->tree();
+
+        $this->actingAs($tree['regional'])->get('/proprietes')
+            ->assertSee(route('organizations.edit-child', $tree['localOrg']), false);
+
+        $this->actingAs($tree['regional'])->get(route('organizations.edit-child', $tree['localOrg']))
+            ->assertOk()
+            ->assertSee('value="AHM Local"', false)
+            ->assertSee('Ligue');
+
+        $this->actingAs($tree['regional'])->put(route('organizations.update-child', $tree['localOrg']), [
+            'name' => 'AHM Renommée',
+            'role_group_id' => $tree['localLeague']->role_group_id,
+        ])->assertRedirect(route('dashboard.properties'));
+
+        $this->assertDatabaseHas('organizations', [
+            'id' => $tree['localOrg']->id,
+            'name' => 'AHM Renommée',
+            'role_group_id' => $tree['localLeague']->role_group_id,
+        ]);
+    }
+
+    public function test_a_child_cannot_be_moved_to_a_group_its_parent_does_not_permit(): void
+    {
+        $tree = $this->tree();
+        $other = RoleGroup::create(['name' => 'Autre']);
+
+        $this->actingAs($tree['regional'])->put(route('organizations.update-child', $tree['localOrg']), [
+            'name' => 'AHM Local',
+            'role_group_id' => $other->id,
+        ])->assertSessionHasErrors('role_group_id');
+    }
+
+    public function test_only_the_parent_can_edit_a_child(): void
+    {
+        $tree = $this->tree();
+
+        $this->actingAs($tree['localLeague'])->get(route('organizations.edit-child', $tree['localOrg']))->assertForbidden();
+        $this->actingAs($tree['localOrg'])->put(route('organizations.update-child', $tree['localOrg']), [
+            'name' => 'Pirate', 'role_group_id' => $tree['localOrg']->role_group_id,
+        ])->assertForbidden();
+        $this->assertDatabaseHas('organizations', ['id' => $tree['localOrg']->id, 'name' => 'AHM Local']);
+    }
+
     private function loginAsMember(string $email): void
     {
         $url = URL::temporarySignedRoute('bottin-login.verify', now()->addMinutes(15), ['email' => $email]);

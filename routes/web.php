@@ -102,6 +102,8 @@ Route::middleware(['auth:web', EnsureRoleChosen::class])->group(function () {
     Route::get('/organisations/ajouter', [OrganizationController::class, 'create'])->name('organizations.create');
     Route::post('/organisations', [OrganizationController::class, 'store'])->name('organizations.store');
     Route::put('/organisations/{organization}', [OrganizationController::class, 'update'])->name('organizations.update');
+    Route::get('/organisations/{organization}/modifier', [OrganizationController::class, 'editChild'])->name('organizations.edit-child');
+    Route::put('/organisations/{organization}/enfant', [OrganizationController::class, 'updateChild'])->name('organizations.update-child');
     Route::delete('/organisations/{organization}', [OrganizationController::class, 'destroy'])->name('organizations.destroy');
 
     Route::get('/membres/ajouter', [MemberController::class, 'create'])->name('members.create');

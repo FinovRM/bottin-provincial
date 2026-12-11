@@ -277,12 +277,15 @@
                                         @endforeach
                                     </div>
                                 </div>
-                                <form method="POST" action="{{ route('organizations.destroy', $child) }}"
-                                    onsubmit="return confirm('Retirer cette organisation ?');" class="shrink-0">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-sm text-red-600 hover:underline">Retirer</button>
-                                </form>
+                                <div class="flex shrink-0 items-center gap-3">
+                                    <a href="{{ route('organizations.edit-child', $child) }}" class="text-sm text-gray-700 hover:underline">Modifier</a>
+                                    <form method="POST" action="{{ route('organizations.destroy', $child) }}"
+                                        onsubmit="return confirm('Retirer cette organisation ?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-sm text-red-600 hover:underline">Retirer</button>
+                                    </form>
+                                </div>
                             </div>
                         @endforeach
                     </div>

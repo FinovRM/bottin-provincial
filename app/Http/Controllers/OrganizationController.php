@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -91,6 +92,49 @@ class OrganizationController extends Controller
         $organization->update($validated);
 
         return redirect()->route('dashboard.properties');
+    }
+
+    public function editChild(Organization $organization): View
+    {
+        Gate::authorize('updateChild', $organization);
+
+        return view('dashboard.organization-child-edit', [
+            'organization' => $organization,
+            'groups' => $this->childGroupChoices($organization),
+        ]);
+    }
+
+    public function updateChild(Request $request, Organization $organization): RedirectResponse
+    {
+        Gate::authorize('updateChild', $organization);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'role_group_id' => ['required', 'integer', Rule::in($this->childGroupChoices($organization)->pluck('id')->all())],
+        ], [
+            'role_group_id.required' => 'Choisissez un groupe.',
+            'role_group_id.in' => 'Ce groupe n\'est pas permis pour vos organisations-enfants.',
+        ]);
+
+        $organization->update($validated);
+
+        return redirect()->route('dashboard.properties');
+    }
+
+    /**
+     * The groups a child organization may be placed in: those its parent permits,
+     * plus the one it already has.
+     */
+    private function childGroupChoices(Organization $child): Collection
+    {
+        /** @var Organization $parent */
+        $parent = Auth::user();
+
+        return $parent->childGroupOptions()
+            ->when($child->roleGroup, fn ($groups) => $groups->push($child->roleGroup))
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
     }
 
     public function destroy(Organization $organization): RedirectResponse

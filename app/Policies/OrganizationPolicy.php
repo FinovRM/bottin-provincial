@@ -31,6 +31,14 @@ class OrganizationPolicy
     }
 
     /**
+     * Determine whether the authenticated organization can change the name and group of one of its child organizations.
+     */
+    public function updateChild(Organization $authOrganization, Organization $organization): bool
+    {
+        return $organization->parent_id !== null && $authOrganization->is($organization->parent);
+    }
+
+    /**
      * Determine whether the authenticated organization can remove a child organization it created.
      */
     public function delete(Organization $authOrganization, Organization $organization): bool
