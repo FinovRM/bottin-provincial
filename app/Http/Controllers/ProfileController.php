@@ -7,6 +7,7 @@ use App\Models\Member;
 use App\Models\MemberRole;
 use App\Models\Organization;
 use App\Models\PersonalFilter;
+use App\Models\RoleGroup;
 use App\Support\ViewerScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ class ProfileController extends Controller
             'locals' => $choices['locals'],
             'roles' => $choices['roles'],
             'roleOrganizationIds' => $choices['roleOrganizationIds'],
+            'groups' => $choices['groups'],
             'personalFilters' => ViewerScope::principal()->personalFilters()->orderBy('name')->get(),
             'identity' => ViewerScope::identity(),
         ]);
@@ -137,6 +139,8 @@ class ProfileController extends Controller
             ->get(['role', 'organization_id']);
 
         return [
+            // The groups of the visible organizations, for the selection assistant.
+            'groups' => RoleGroup::whereIn('id', $scopedOrganizations->pluck('role_group_id')->filter()->unique())->orderBy('name')->get(),
             'regions' => $regions,
             'assistantRegions' => $assistantRegions,
             'locals' => $locals,

@@ -252,4 +252,16 @@ class PersonalFilterTest extends TestCase
             ->assertSee('<label data-region-id="'.$tree['local1']->id.'"', false)
             ->assertSee('Tournoi 1');
     }
+
+    public function test_the_selection_assistant_offers_the_visible_groups(): void
+    {
+        $tree = $this->tree();
+        $this->inRoleGroup($tree['local1'], name: 'AHM');
+        $this->inRoleGroup($tree['local3'], name: 'Ligue');
+
+        $this->actingAs($this->viewerOf($tree['region1']), 'member')->get('/profil')
+            ->assertOk()
+            ->assertSeeInOrder(['Assistant de sélection', 'Groupe', 'AHM', 'Ligue', 'Contenu du filtre personnalisé'])
+            ->assertSee('data-group-id="'.$tree['local1']->role_group_id.'"', false);
+    }
 }

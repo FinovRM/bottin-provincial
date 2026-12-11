@@ -117,7 +117,7 @@
                 <div class="mb-6">
                     <h3 class="text-lg font-semibold text-gray-900">Assistant de sélection</h3>
                     <p class="mb-3 text-sm text-gray-700">Affiche seulement les choix qui respectent tous les critères de recherche</p>
-                    <div class="grid gap-6 sm:grid-cols-3">
+                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                             <label for="assistant-region" class="mb-2 block text-sm font-medium">Même niveau</label>
                             <select id="assistant-region" data-assistant="region" class="w-full rounded-md border border-gray-300 bg-white px-3 py-1 text-sm">
@@ -145,6 +145,15 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div>
+                            <label for="assistant-group" class="mb-2 block text-sm font-medium">Groupe</label>
+                            <select id="assistant-group" data-assistant="group" class="w-full rounded-md border border-gray-300 bg-white px-3 py-1 text-sm">
+                                <option value="">Tous</option>
+                                @foreach ($groups as $group)
+                                    <option value="{{ $group->id }}">{{ $group->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -160,7 +169,7 @@
                                 </button>
                             @endif
                             @forelse ($regions as $region)
-                                <label data-region-option="{{ $region->id }}"
+                                <label data-region-option="{{ $region->id }}" data-group-id="{{ $region->role_group_id }}"
                                     class="cursor-pointer select-none rounded-md border border-gray-300 px-3 py-1 text-sm has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
                                     <input type="checkbox" name="region_ids[]" value="{{ $region->id }}" class="hidden">
                                     {{ $region->name }}
@@ -181,7 +190,7 @@
                                 </button>
                             @endif
                             @forelse ($locals as $local)
-                                <label data-region-id="{{ $local->parent_id_at_level }}" data-ancestor-ids="{{ json_encode($local->ancestor_ids) }}"
+                                <label data-region-id="{{ $local->parent_id_at_level }}" data-group-id="{{ $local->role_group_id }}" data-ancestor-ids="{{ json_encode($local->ancestor_ids) }}"
                                     class="cursor-pointer select-none rounded-md border border-gray-300 px-3 py-1 text-sm has-[:checked]:border-gray-900 has-[:checked]:bg-gray-900 has-[:checked]:text-white">
                                     <input type="checkbox" name="local_ids[]" value="{{ $local->id }}" class="hidden">
                                     {{ $local->name }} <span class="text-xs opacity-60">({{ $local->level->label() }})</span>
@@ -254,6 +263,11 @@
                 const assistantRegion = form.querySelector('[data-assistant="region"]');
                 const assistantLocal = form.querySelector('[data-assistant="local"]');
                 const assistantRole = form.querySelector('[data-assistant="role"]');
+                const assistantGroup = form.querySelector('[data-assistant="group"]');
+
+                // Organization id => its group id, for every organization offered.
+                const groupOf = new Map([...regionLabels, ...localLabels].map((label) =>
+                    [label.querySelector('input').value, label.dataset.groupId]));
 
                 // Lower-level id => its same-level ancestor id; a same-level organization is its own.
                 const regionOfLocal = new Map(Array.from(localLabels).map((label) =>
@@ -272,13 +286,15 @@
                     const region = assistantRegion.value;
                     const local = assistantLocal.value;
                     const role = assistantRole.value;
+                    const group = assistantGroup.value;
                     const roleOrgs = role ? (roleOrgIds.get(role) ?? []) : null;
 
                     regionLabels.forEach((label) => {
                         const id = label.dataset.regionOption;
                         label.hidden = (region && id !== region)
                             || (local && regionOf(local) !== id)
-                            || (roleOrgs && ! roleOrgs.some((orgId) => regionOf(orgId) === id));
+                            || (roleOrgs && ! roleOrgs.some((orgId) => regionOf(orgId) === id))
+                            || (group && label.dataset.groupId !== group);
                     });
 
                     localLabels.forEach((label) => {
@@ -286,7 +302,8 @@
                         // The chosen lower-level organization and everything below it.
                         label.hidden = (region && label.dataset.regionId !== region)
                             || (local && ! isUnder(id, local))
-                            || (roleOrgs && ! roleOrgs.some((orgId) => isUnder(orgId, id)));
+                            || (roleOrgs && ! roleOrgs.some((orgId) => isUnder(orgId, id)))
+                            || (group && label.dataset.groupId !== group);
                     });
 
                     roleLabels.forEach((label) => {
@@ -294,7 +311,9 @@
                         const orgs = roleOrgIds.get(value) ?? [];
                         label.hidden = (region && ! orgs.some((orgId) => regionOf(orgId) === region))
                             || (local && ! orgs.some((orgId) => isUnder(orgId, local)))
-                            || (role && value !== role);
+                            || (role && value !== role)
+                            // A role held in at least one organization of the chosen group.
+                            || (group && ! orgs.some((orgId) => groupOf.get(orgId) === group));
                     });
                 }
 
@@ -309,7 +328,7 @@
                     }
                     applyRegionFilter();
                 });
-                [assistantLocal, assistantRole].forEach((select) => select.addEventListener('change', applyRegionFilter));
+                [assistantLocal, assistantRole, assistantGroup].forEach((select) => select.addEventListener('change', applyRegionFilter));
 
 
                 form.querySelectorAll('[data-select-all]').forEach((button) => {
