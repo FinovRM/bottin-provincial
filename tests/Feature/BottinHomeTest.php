@@ -23,6 +23,7 @@ class BottinHomeTest extends TestCase
         $response->assertDontSee(route('bottin.organization-members', $provincial), false);
         $response->assertDontSee('Visiteur :');
         $response->assertSeeInOrder(['Sur chaque page, appuyez sur l', 'pour appeler votre guide contextuel.']);
+        $this->get('/connexion')->assertSee('data-open-help', false)->assertSee('Aide contextuelle à venir...');
         $response->assertSeeInOrder(['Connexion', 'data-open-help', 'Il faut se connecter pour avoir accès au bottin.', 'Seules les personnes dont les coordonnées font partie du bottin y ont accès.'], false);
     }
 
@@ -34,7 +35,9 @@ class BottinHomeTest extends TestCase
 
         $response->assertSee('Provincial X');
         $response->assertDontSee('guide contextuel');
-        $response->assertDontSee('data-open-help', false);
+        $response->assertSee('data-open-help', false);
+        $response->assertSee('Aide contextuelle à venir...');
+        $response->assertDontSee('Il faut se connecter pour avoir accès au bottin.');
     }
 
     public function test_a_logged_in_visitor_gets_links_only_for_organizations_they_may_look_at(): void

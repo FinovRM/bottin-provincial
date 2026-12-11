@@ -48,8 +48,8 @@
                             </form>
                         @else
                             <a href="{{ route('login') }}" class="text-gray-700 hover:underline">Connexion</a>
-                            @include('partials.help-icon')
                         @endif
+                        @include('partials.help-icon')
                     </nav>
                 </div>
             </header>

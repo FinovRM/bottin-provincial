@@ -2,6 +2,14 @@
 
 @section('title', 'Bottin des organisations')
 
+@if ($isGuest)
+    @section('help')
+        <p>Il faut se connecter pour avoir accès au bottin.</p>
+        <p>Seules les personnes dont les coordonnées font partie du bottin y ont accès.</p>
+        <p><a href="{{ route('login') }}" class="font-medium text-gray-900 underline">Connexion</a></p>
+    @endsection
+@endif
+
 @section('content')
     @include('partials.hero-banner', [
         'eyebrow' => 'Provincial, Régional et Local',
