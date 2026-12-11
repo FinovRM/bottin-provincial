@@ -70,7 +70,7 @@ class OrganizationDirectoryController extends Controller
             ->unique();
         $myDirection = $request->boolean('my_direction');
         $myOrganization = $request->boolean('my_organization');
-        $regionalLevel = $request->boolean('regional_level');
+        $myLevel = $request->boolean('my_level');
 
         [$scopedOrganizations, $directionOrganizations] = ViewerScope::resolve();
         $ownOrganization = ViewerScope::ownOrganization();
@@ -107,13 +107,14 @@ class OrganizationDirectoryController extends Controller
         $localIds = $localIds->filter(fn ($id) => $locals->contains('id', (int) $id))->values();
         $localIdInts = $localIds->map(fn ($id) => (int) $id)->all();
 
-        $regionalOrganizations = $scopedOrganizations->where('level', OrganizationLevel::Regional);
+        // Every organization at the viewer's own level (their own included).
+        $myLevelOrganizations = $ownOrganization ? $scopedOrganizations->where('level', $ownOrganization->level) : Collection::make();
 
-        // "Mon parent", "Niveau régional" and "Mon organisation" replace the usual scope and its level filters.
-        $organizations = ($myDirection || $regionalLevel || $myOrganization)
+        // "Mon parent", "Mon niveau" and "Mon organisation" replace the usual scope and its level filters.
+        $organizations = ($myDirection || $myLevel || $myOrganization)
             ? Collection::make()
                 ->when($myDirection, fn ($organizations) => $organizations->merge($directionOrganizations))
-                ->when($regionalLevel, fn ($organizations) => $organizations->merge($regionalOrganizations))
+                ->when($myLevel, fn ($organizations) => $organizations->merge($myLevelOrganizations))
                 ->when($myOrganization && $ownOrganization, fn ($organizations) => $organizations->push($ownOrganization))
                 ->unique('id')
             : $scopedOrganizations->filter(fn ($organization) => $matches($lineages[$organization->id], OrganizationLevel::Regional, $regionalId)
@@ -131,9 +132,9 @@ class OrganizationDirectoryController extends Controller
             'query' => $query,
             'myDirection' => $myDirection,
             'myOrganization' => $myOrganization,
-            'regionalLevel' => $regionalLevel,
+            'myLevel' => $myLevel,
             'showMyDirectionFilter' => $directionOrganizations->isNotEmpty(),
-            'showRegionalLevelFilter' => $regionalOrganizations->isNotEmpty(),
+            'showMyLevelFilter' => $ownOrganization !== null,
             'showMyOrganizationFilter' => $ownOrganization !== null,
             'levelFilters' => [
                 ['name' => 'regional_id', 'label' => 'AHM régionales', 'options' => $regionals, 'value' => $regionalId],

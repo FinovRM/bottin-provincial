@@ -1,4 +1,4 @@
-{{-- "Mon parent" / "Niveau régional" / "Mon organisation": each replaces the usual scope; checked together, they add up. --}}
+{{-- "Mon parent" / "Mon niveau" / "Mon organisation": each replaces the usual scope; checked together, they add up. --}}
 @if ($showMyDirectionFilter ?? false)
     <div class="mb-4">
         <label class="flex items-center gap-2 text-sm font-medium">
@@ -9,12 +9,12 @@
     </div>
 @endif
 
-@if ($showRegionalLevelFilter ?? false)
+@if ($showMyLevelFilter ?? false)
     <div class="mb-4">
         <label class="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" name="regional_level" value="1" onchange="this.form.submit()"
-                @checked($regionalLevel ?? false)>
-            Niveau régional
+            <input type="checkbox" name="my_level" value="1" onchange="this.form.submit()"
+                @checked($myLevel ?? false)>
+            Mon niveau
         </label>
     </div>
 @endif

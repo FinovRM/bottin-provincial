@@ -190,27 +190,35 @@ class OrganizationHierarchyTest extends TestCase
         $this->assertStringNotContainsString('Autre région', $csv);
     }
 
-    public function test_the_organizations_directory_can_isolate_the_regional_level(): void
+    public function test_the_organizations_directory_can_isolate_the_viewers_own_level(): void
     {
         $provincial = Organization::factory()->provincial()->withResponsable(['email' => 'prov@example.com'])->create();
         $regional = Organization::factory()->regional($provincial)->withResponsable(['email' => 'region1@example.com'])->create();
         Organization::factory()->regional($provincial)->withResponsable(['email' => 'region2@example.com'])->create();
-        Organization::factory()->local($regional)->withResponsable(['email' => 'local@example.com'])->create();
-        $viewer = $this->viewerOf($provincial);
+        $local = Organization::factory()->local($regional)->withResponsable(['email' => 'local1@example.com'])->create();
+        Organization::factory()->local($regional)->withResponsable(['email' => 'local2@example.com'])->create();
 
-        $page = $this->actingAs($viewer, 'member')->get('/bottin/organisations');
-        $page->assertSeeInOrder(['Niveau régional', 'Mon organisation']);
+        // A regional viewer: every regional organization, theirs included.
+        $regionalViewer = $this->viewerOf($regional);
+        $this->actingAs($regionalViewer, 'member')->get('/bottin/organisations')->assertSeeInOrder(['Mon niveau', 'Mon organisation']);
 
-        $regionals = $this->actingAs($viewer, 'member')->get('/bottin/organisations?regional_level=1');
+        $regionals = $this->actingAs($regionalViewer, 'member')->get('/bottin/organisations?my_level=1');
         $regionals->assertSee('mailto:region1@example.com', false);
         $regionals->assertSee('mailto:region2@example.com', false);
-        $regionals->assertDontSee('mailto:local@example.com', false);
+        $regionals->assertDontSee('mailto:local1@example.com', false);
         $regionals->assertDontSee('mailto:prov@example.com', false);
 
-        $withMine = $this->actingAs($viewer, 'member')->get('/bottin/organisations?regional_level=1&my_organization=1');
-        $withMine->assertSee('mailto:prov@example.com', false);
-        $withMine->assertSee('mailto:region2@example.com', false);
-        $withMine->assertDontSee('mailto:local@example.com', false);
+        // A local viewer: every local organization.
+        $locals = $this->actingAs($this->viewerOf($local), 'member')->get('/bottin/organisations?my_level=1');
+        $locals->assertSee('mailto:local1@example.com', false);
+        $locals->assertSee('mailto:local2@example.com', false);
+        $locals->assertDontSee('mailto:region1@example.com', false);
+
+        // Combined with "Mon parent": the level plus the parent.
+        $withParent = $this->actingAs($this->viewerOf($local), 'member')->get('/bottin/organisations?my_level=1&my_direction=1');
+        $withParent->assertSee('mailto:local2@example.com', false);
+        $withParent->assertSee('mailto:region1@example.com', false);
+        $withParent->assertDontSee('mailto:region2@example.com', false);
     }
 
     public function test_the_organizations_directory_can_be_exported_to_csv_with_its_filters(): void

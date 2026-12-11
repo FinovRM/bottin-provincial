@@ -63,7 +63,7 @@
                 </noscript>
             </form>
 
-            @if ($query !== '' || $myDirection || $regionalLevel || $myOrganization || collect($levelFilters)->contains(fn ($filter) => filled($filter['value'])))
+            @if ($query !== '' || $myDirection || $myLevel || $myOrganization || collect($levelFilters)->contains(fn ($filter) => filled($filter['value'])))
                 <a href="{{ route('bottin.organizations') }}"
                     class="mt-4 block rounded-md bg-gray-800 px-3 py-2 text-center text-sm font-medium text-white hover:bg-gray-900">
                     ✕ Réinitialiser
@@ -76,8 +76,8 @@
                 @if ($myDirection)
                     <input type="hidden" name="my_direction" value="1">
                 @endif
-                @if ($regionalLevel)
-                    <input type="hidden" name="regional_level" value="1">
+                @if ($myLevel)
+                    <input type="hidden" name="my_level" value="1">
                 @endif
                 @if ($myOrganization)
                     <input type="hidden" name="my_organization" value="1">
