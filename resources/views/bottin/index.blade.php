@@ -13,7 +13,7 @@
     @if ($groups)
         <section id="search-assistant" class="mb-8 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <h3 class="text-lg font-semibold text-gray-900">Assistant de recherche</h3>
-            <p class="mb-3 text-sm text-gray-700">Affiche seulement les organisations qui respectent tous les critères de recherche</p>
+            <p class="mb-3 text-sm text-gray-700">Affiche seulement les organisations faisant partie du groupe sélectionné</p>
             <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                     <label for="assistant-group" class="mb-2 block text-sm font-medium">Groupe</label>
