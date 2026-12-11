@@ -20,6 +20,7 @@
                 @include('partials.my-scope-filters', ['myDirectionLabel' => 'Mon parent'])
 
                 @foreach ($levelFilters as $filter)
+                    @continue($filter['options']->isEmpty())
                     @if ($filter['multiple'] ?? false)
                         {{-- Many organizations to choose from: checkboxes, applied together. --}}
                         <fieldset class="mb-4">
@@ -83,6 +84,7 @@
                     <input type="hidden" name="my_organization" value="1">
                 @endif
                 @foreach ($levelFilters as $filter)
+                    @continue($filter['options']->isEmpty())
                     @if ($filter['multiple'] ?? false)
                         @foreach ($filter['value'] as $value)
                             <input type="hidden" name="{{ $filter['name'] }}[]" value="{{ $value }}">

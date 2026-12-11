@@ -53,7 +53,7 @@ class OrganizationDirectoryController extends Controller
     }
 
     /**
-     * The visible organizations matching the search and the regional / local
+     * The visible organizations matching the search and the same-level / lower-level
      * filters, along with those filters' state.
      *
      * @return array<string, mixed>
@@ -61,10 +61,10 @@ class OrganizationDirectoryController extends Controller
     private function filtered(Request $request): array
     {
         $query = $request->string('q')->trim()->toString();
-        $regionalId = $request->string('regional_id')->trim()->toString();
-        // Several local organizations can be picked; a single local_id is still understood.
-        $localIds = collect(Arr::wrap($request->input('local_ids')))
-            ->push($request->input('local_id'))
+        $sameLevelId = $request->string('same_level_id')->trim()->toString();
+        // Several lower-level organizations can be picked; a single lower_level_id is still understood.
+        $lowerLevelIds = collect(Arr::wrap($request->input('lower_level_ids')))
+            ->push($request->input('lower_level_id'))
             ->map(fn ($id) => trim((string) $id))
             ->filter(fn ($id) => $id !== '')
             ->unique();
@@ -100,12 +100,17 @@ class OrganizationDirectoryController extends Controller
                 ->sortBy('name');
         };
 
-        $regionals = $optionsFor(OrganizationLevel::Regional, []);
-        $regionalId = $regionals->contains('id', (int) $regionalId) ? $regionalId : '';
+        // The two level filters follow the viewer: their own level, then the one right below.
+        // Several roles and none chosen: a local member's access.
+        $sameLevel = $ownOrganization?->level ?? OrganizationLevel::Local;
+        $lowerLevel = $sameLevel->childLevel();
 
-        $locals = $optionsFor(OrganizationLevel::Local, ['regional' => $regionalId]);
-        $localIds = $localIds->filter(fn ($id) => $locals->contains('id', (int) $id))->values();
-        $localIdInts = $localIds->map(fn ($id) => (int) $id)->all();
+        $sameLevelOptions = $optionsFor($sameLevel, []);
+        $sameLevelId = $sameLevelOptions->contains('id', (int) $sameLevelId) ? $sameLevelId : '';
+
+        $lowerLevelOptions = $lowerLevel ? $optionsFor($lowerLevel, [$sameLevel->value => $sameLevelId]) : Collection::make();
+        $lowerLevelIds = $lowerLevelIds->filter(fn ($id) => $lowerLevelOptions->contains('id', (int) $id))->values();
+        $lowerLevelIdInts = $lowerLevelIds->map(fn ($id) => (int) $id)->all();
 
         // Every organization at the viewer's own level (their own included).
         $myLevelOrganizations = $ownOrganization ? $scopedOrganizations->where('level', $ownOrganization->level) : Collection::make();
@@ -117,8 +122,8 @@ class OrganizationDirectoryController extends Controller
                 ->when($myLevel, fn ($organizations) => $organizations->merge($myLevelOrganizations))
                 ->when($myOrganization && $ownOrganization, fn ($organizations) => $organizations->push($ownOrganization))
                 ->unique('id')
-            : $scopedOrganizations->filter(fn ($organization) => $matches($lineages[$organization->id], OrganizationLevel::Regional, $regionalId)
-                && ($localIdInts === [] || in_array($lineages[$organization->id][OrganizationLevel::Local->value] ?? null, $localIdInts, true)));
+            : $scopedOrganizations->filter(fn ($organization) => $matches($lineages[$organization->id], $sameLevel, $sameLevelId)
+                && ($lowerLevelIdInts === [] || in_array($lineages[$organization->id][$lowerLevel?->value] ?? null, $lowerLevelIdInts, true)));
 
         $organizations = $organizations
             ->when($query !== '', fn ($organizations) => $organizations->filter(
@@ -137,8 +142,8 @@ class OrganizationDirectoryController extends Controller
             'showMyLevelFilter' => $ownOrganization !== null,
             'showMyOrganizationFilter' => $ownOrganization !== null,
             'levelFilters' => [
-                ['name' => 'regional_id', 'label' => 'AHM régionales', 'options' => $regionals, 'value' => $regionalId],
-                ['name' => 'local_ids', 'label' => 'Local', 'options' => $locals, 'value' => $localIds->all(), 'multiple' => true],
+                ['name' => 'same_level_id', 'label' => 'Même niveau', 'options' => $sameLevelOptions, 'value' => $sameLevelId],
+                ['name' => 'lower_level_ids', 'label' => 'Niveau inférieur', 'options' => $lowerLevelOptions, 'value' => $lowerLevelIds->all(), 'multiple' => true],
             ],
         ];
     }

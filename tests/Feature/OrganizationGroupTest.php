@@ -227,14 +227,14 @@ class OrganizationGroupTest extends TestCase
 
         $card = fn (string $name) => 'text-gray-900">'.$name.'</p>';
 
-        $this->actingAs($this->viewerOf($tree['provincial']), 'member')->get("/bottin/organisations?regional_id={$tree['regional']->id}")
+        $this->actingAs($this->viewerOf($tree['provincial']), 'member')->get("/bottin/organisations?lower_level_ids[]={$tree['regional']->id}")
             ->assertSee($card('Régional'), false)
             ->assertSee($card('AHM Local'), false)
             ->assertSee($card('Ligue Locale'), false)
             ->assertDontSee($card('Autre Local'), false)
             ->assertDontSee($card('Provincial'), false);
 
-        $this->actingAs($this->viewerOf($tree['regional']), 'member')->get("/bottin/organisations?local_id={$tree['localLeague']->id}")
+        $this->actingAs($this->viewerOf($tree['regional']), 'member')->get("/bottin/organisations?lower_level_id={$tree['localLeague']->id}")
             ->assertSee($card('Ligue Locale'), false)
             ->assertDontSee($card('AHM Local'), false)
             ->assertSee('Réinitialiser');

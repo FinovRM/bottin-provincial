@@ -146,15 +146,15 @@ class OrganizationHierarchyTest extends TestCase
         $second = Organization::factory()->local($regional)->create(['name' => 'Local choisi 2']);
         Organization::factory()->local($regional)->create(['name' => 'Local écarté']);
 
-        $query = http_build_query(['local_ids' => [$first->id, $second->id]]);
-        $response = $this->actingAs($this->viewerOf($provincial), 'member')->get("/bottin/organisations?{$query}");
+        $query = http_build_query(['lower_level_ids' => [$first->id, $second->id]]);
+        $response = $this->actingAs($this->viewerOf($regional), 'member')->get("/bottin/organisations?{$query}");
 
         $response->assertOk();
         $response->assertSee('Local choisi 1');
         $response->assertSee('Local choisi 2');
         $response->assertDontSee('mailto:'.Organization::where('name', 'Local écarté')->first()->responsables->first()->email, false);
 
-        $csv = $this->actingAs($this->viewerOf($provincial), 'member')->get("/bottin/organisations/exporter?{$query}")->streamedContent();
+        $csv = $this->actingAs($this->viewerOf($regional), 'member')->get("/bottin/organisations/exporter?{$query}")->streamedContent();
 
         $this->assertStringContainsString('Local choisi 1', $csv);
         $this->assertStringContainsString('Local choisi 2', $csv);
@@ -221,6 +221,29 @@ class OrganizationHierarchyTest extends TestCase
         $withParent->assertDontSee('mailto:region2@example.com', false);
     }
 
+    public function test_the_level_filters_follow_the_viewers_own_level(): void
+    {
+        $provincial = Organization::factory()->provincial()->create(['name' => 'Bureau provincial']);
+        $regional = Organization::factory()->regional($provincial)->create(['name' => 'Région Une']);
+        $local = Organization::factory()->local($regional)->create(['name' => 'AHM Une']);
+        Organization::factory()->create(['name' => 'Tournoi Un', 'parent_id' => $local->id, 'level' => OrganizationLevel::Sublocal]);
+
+
+        // Regional viewer: regions, then locals.
+        $this->actingAs($this->viewerOf($regional), 'member')->get('/bottin/organisations')
+            ->assertSeeInOrder(['Même niveau', 'Région Une', 'Niveau inférieur', 'AHM Une'])
+            ->assertDontSee('AHM régionales');
+
+        // Local viewer: locals, then sous-locals.
+        $this->actingAs($this->viewerOf($local), 'member')->get('/bottin/organisations')
+            ->assertSeeInOrder(['Même niveau', 'AHM Une', 'Niveau inférieur', 'Tournoi Un']);
+
+        // Filtering the local viewer's same level on their AHM keeps it and its sous-local.
+        $this->actingAs($this->viewerOf($local), 'member')->get('/bottin/organisations?same_level_id='.$local->id)
+            ->assertSee('text-gray-900">AHM Une</p>', false)
+            ->assertSee('text-gray-900">Tournoi Un</p>', false);
+    }
+
     public function test_the_organizations_directory_can_be_exported_to_csv_with_its_filters(): void
     {
         $provincial = Organization::factory()->provincial()->create(['name' => 'Bureau provincial']);
@@ -243,7 +266,7 @@ class OrganizationHierarchyTest extends TestCase
         $this->assertStringContainsString('Bureau provincial', $content);
         $this->assertStringContainsString('Association régionale 1', $content);
 
-        $filtered = $this->actingAs($this->viewerOf($provincial), 'member')->get("/bottin/organisations/exporter?regional_id={$regional->id}")->streamedContent();
+        $filtered = $this->actingAs($this->viewerOf($provincial), 'member')->get("/bottin/organisations/exporter?lower_level_ids[]={$regional->id}")->streamedContent();
         $this->assertStringContainsString('Local de la région 1', $filtered);
         $this->assertStringNotContainsString('Local de la région 2', $filtered);
     }
