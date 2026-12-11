@@ -275,6 +275,26 @@ class OrganizationGroupTest extends TestCase
         $asMember->assertSee(route('bottin.organizations'), false);
     }
 
+    public function test_the_organizations_directory_can_be_filtered_by_group(): void
+    {
+        $tree = $this->tree();
+        $card = fn (string $name) => 'text-gray-900">'.$name.'</p>';
+        $viewer = $this->viewerOf($tree['regional']);
+
+        $this->actingAs($viewer, 'member')->get('/bottin/organisations')
+            ->assertSeeInOrder(['Groupe', 'AHM', 'Ligue', 'Région']);
+
+        $this->actingAs($viewer, 'member')->get('/bottin/organisations?group_id='.$tree['localLeague']->role_group_id)
+            ->assertSee($card('Ligue Locale'), false)
+            ->assertDontSee($card('AHM Local'), false)
+            ->assertDontSee($card('Régional'), false)
+            ->assertSee('Réinitialiser');
+
+        $csv = $this->actingAs($viewer, 'member')->get('/bottin/organisations/exporter?group_id='.$tree['localOrg']->role_group_id)->streamedContent();
+        $this->assertStringContainsString('AHM Local', $csv);
+        $this->assertStringNotContainsString('Ligue Locale', $csv);
+    }
+
     private function loginAsMember(string $email): void
     {
         $url = URL::temporarySignedRoute('bottin-login.verify', now()->addMinutes(15), ['email' => $email]);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Bottin;
 use App\Enums\OrganizationLevel;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
+use App\Models\RoleGroup;
 use App\Support\ViewerScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -68,6 +69,7 @@ class OrganizationDirectoryController extends Controller
             ->map(fn ($id) => trim((string) $id))
             ->filter(fn ($id) => $id !== '')
             ->unique();
+        $groupId = $request->string('group_id')->trim()->toString();
         $myDirection = $request->boolean('my_direction');
         $myOrganization = $request->boolean('my_organization');
         $myLevel = $request->boolean('my_level');
@@ -129,12 +131,16 @@ class OrganizationDirectoryController extends Controller
             ->when($query !== '', fn ($organizations) => $organizations->filter(
                 fn ($organization) => str_contains(mb_strtolower($organization->name), mb_strtolower($query))
             ))
+            ->when($groupId !== '', fn ($organizations) => $organizations->where('role_group_id', (int) $groupId))
             ->sortBy('name')
             ->load('responsables', 'roleGroup');
 
         return [
             'organizations' => $organizations,
             'query' => $query,
+            'groupId' => $groupId,
+            // The groups of the visible organizations.
+            'groups' => RoleGroup::whereIn('id', $scopedOrganizations->pluck('role_group_id')->filter()->unique())->orderBy('name')->get(),
             'myDirection' => $myDirection,
             'myOrganization' => $myOrganization,
             'myLevel' => $myLevel,

@@ -57,6 +57,19 @@
                     </div>
                 @endforeach
 
+                @if ($groups->isNotEmpty())
+                    <div class="mb-4">
+                        <label for="filter_group_id" class="block text-sm font-medium">Groupe</label>
+                        <select id="filter_group_id" name="group_id" onchange="this.form.submit()"
+                            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                            <option value="">Tous</option>
+                            @foreach ($groups as $group)
+                                <option value="{{ $group->id }}" @selected($groupId === (string) $group->id)>{{ $group->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+
                 <noscript>
                     <button type="submit" class="mt-4 w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                         Filtrer
@@ -64,7 +77,7 @@
                 </noscript>
             </form>
 
-            @if ($query !== '' || $myDirection || $myLevel || $myOrganization || collect($levelFilters)->contains(fn ($filter) => filled($filter['value'])))
+            @if ($query !== '' || $groupId !== '' || $myDirection || $myLevel || $myOrganization || collect($levelFilters)->contains(fn ($filter) => filled($filter['value'])))
                 <a href="{{ route('bottin.organizations') }}"
                     class="mt-4 block rounded-md bg-gray-800 px-3 py-2 text-center text-sm font-medium text-white hover:bg-gray-900">
                     ✕ Réinitialiser
@@ -82,6 +95,9 @@
                 @endif
                 @if ($myOrganization)
                     <input type="hidden" name="my_organization" value="1">
+                @endif
+                @if ($groupId !== '')
+                    <input type="hidden" name="group_id" value="{{ $groupId }}">
                 @endif
                 @foreach ($levelFilters as $filter)
                     @continue($filter['options']->isEmpty())
