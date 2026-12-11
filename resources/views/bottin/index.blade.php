@@ -5,7 +5,7 @@
 @if ($isGuest)
     @section('help')
         <p>Il faut se connecter pour avoir accès au bottin.</p>
-        <p>Seules les personnes dont les coordonnées font partie du bottin y ont accès.</p>
+        <p>Seules les personnes dont les coordonnées sont dans le bottin peuvent se connecter. Au besoin, communiquez avec le responsable de votre organisation pour vérifier si vous devriez y être ajouté.</p>
         <p><a href="{{ route('login') }}" class="font-medium text-gray-900 underline">Connexion</a></p>
     @endsection
 @endif

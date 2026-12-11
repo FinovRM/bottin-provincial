@@ -8,7 +8,7 @@
 
 <dialog id="help-dialog" class="w-full max-w-md rounded-lg p-0 text-left shadow-xl backdrop:bg-black/50">
     <div class="p-6">
-        <h2 class="mb-3 text-lg font-semibold text-gray-900">Aide</h2>
+        <h2 class="mb-3 text-lg font-semibold text-gray-900">Sur cette page...</h2>
         <div class="mb-5 space-y-3 text-sm text-gray-700">
             @hasSection('help')
                 @yield('help')
