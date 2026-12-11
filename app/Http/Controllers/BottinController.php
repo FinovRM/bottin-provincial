@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrganizationLevel;
 use App\Models\Organization;
+use App\Support\FilterChoices;
 use App\Support\ViewerScope;
 use App\Support\VisitorIdentities;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,11 @@ class BottinController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Once logged in: the search assistant, with the choices of the profile's selection assistant.
+        $choices = $isMember || $isResponsable ? FilterChoices::forViewer() : null;
+
         return view('bottin.index', [
+            'assistant' => $choices,
             'provincialOrganizations' => $provincialOrganizations,
             // Members open the organizations they may look at; a responsable still
             // picking an organization gets no links.

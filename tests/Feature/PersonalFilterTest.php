@@ -264,4 +264,19 @@ class PersonalFilterTest extends TestCase
             ->assertSeeInOrder(['Assistant de sélection', 'Groupe', 'AHM', 'Ligue', 'Contenu du filtre personnalisé'])
             ->assertSee('data-group-id="'.$tree['local1']->role_group_id.'"', false);
     }
+
+    public function test_the_home_page_shows_the_search_assistant_once_logged_in(): void
+    {
+        $tree = $this->tree();
+        $this->inRoleGroup($tree['local1'], name: 'AHM');
+        $this->addRole($tree['local1'], 'Bénévole Un', 'benevole1@example.com');
+
+        $this->get('/')->assertOk()->assertDontSee('Assistant de recherche');
+
+        $this->actingAs($this->viewerOf($tree['region1']), 'member')->get('/')
+            ->assertOk()
+            ->assertSeeInOrder(['Bottin des organisations', 'Assistant de recherche', 'Même niveau', 'Niveau inférieur', 'Rôle', 'Groupe', 'AHM', 'Provincial'])
+            ->assertSee('<option value="Bénévole">Bénévole</option>', false)
+            ->assertSee('data-org-id="'.$tree['local1']->id.'" data-parent-id="'.$tree['region1']->id.'" data-group-id="'.$tree['local1']->role_group_id.'"', false);
+    }
 }
