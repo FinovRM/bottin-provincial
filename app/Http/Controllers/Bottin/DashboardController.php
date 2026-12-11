@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MemberRole;
 use App\Models\Organization;
 use App\Models\PersonalFilter;
+use App\Models\RoleGroup;
 use App\Support\ViewerScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class DashboardController extends Controller
         $regionId = $request->string('region_id')->trim()->toString();
         $localId = $request->string('local_id')->trim()->toString();
         $role = $request->string('role')->trim()->toString();
+        $groupId = $request->string('group_id')->trim()->toString();
         $myDirection = $request->boolean('my_direction');
         $myLevel = $request->boolean('my_level');
         $myOrganization = $request->boolean('my_organization');
@@ -32,7 +34,7 @@ class DashboardController extends Controller
         $personalFilter = $personalFilterId !== '' ? $this->ownPersonalFilter($personalFilterId) : null;
 
         $memberRoles = $this->filteredMemberRoles(
-            $query, $regionId, $localId, $role, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
+            $query, $regionId, $localId, $role, $groupId, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
         );
 
         // "Même niveau" / "Niveau inférieur" follow the viewer: their own level, then the one right below.
@@ -54,6 +56,8 @@ class DashboardController extends Controller
             'regions' => $regions,
             'locals' => $locals,
             'roles' => $roles,
+            // The groups of the visible organizations.
+            'groups' => RoleGroup::whereIn('id', $scopedOrganizations->pluck('role_group_id')->filter()->unique())->orderBy('name')->get(),
             'showRegionFilter' => $regions->count() > 1,
             'showLocalFilter' => $locals->isNotEmpty(),
             'regionLabel' => 'Même niveau',
@@ -66,6 +70,7 @@ class DashboardController extends Controller
             'regionId' => $regionId,
             'localId' => $localId,
             'role' => $role,
+            'groupId' => $groupId,
             'myDirection' => $myDirection,
             'myLevel' => $myLevel,
             'myOrganization' => $myOrganization,
@@ -80,6 +85,7 @@ class DashboardController extends Controller
         $regionId = $request->string('region_id')->trim()->toString();
         $localId = $request->string('local_id')->trim()->toString();
         $role = $request->string('role')->trim()->toString();
+        $groupId = $request->string('group_id')->trim()->toString();
         $myDirection = $request->boolean('my_direction');
         $myLevel = $request->boolean('my_level');
         $myOrganization = $request->boolean('my_organization');
@@ -90,7 +96,7 @@ class DashboardController extends Controller
         $personalFilter = $personalFilterId !== '' ? $this->ownPersonalFilter($personalFilterId) : null;
 
         $memberRoles = $this->filteredMemberRoles(
-            $query, $regionId, $localId, $role, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
+            $query, $regionId, $localId, $role, $groupId, $myDirection, $myLevel, $myOrganization, $scopedOrganizations, $directionOrganizations, $personalFilter
         );
 
         return response()->streamDownload(function () use ($memberRoles) {
@@ -121,6 +127,7 @@ class DashboardController extends Controller
         string $regionId,
         string $localId,
         string $role,
+        string $groupId,
         bool $myDirection,
         bool $myLevel,
         bool $myOrganization,
@@ -165,6 +172,7 @@ class DashboardController extends Controller
 
         $results = $memberRoles
             ->when(! $personalFilter && $role !== '', fn ($memberRoles) => $memberRoles->where('role', $role))
+            ->when($groupId !== '', fn ($memberRoles) => $memberRoles->whereHas('organization', fn ($organizations) => $organizations->where('role_group_id', $groupId)))
             ->get();
 
         $permittedRoleNamesByOrganization = $this->permittedRoleNamesByOrganization(

@@ -19,7 +19,7 @@
                 'personalFilterId' => $personalFilterId,
             ])
 
-            @if ($query !== '' || $regionId !== '' || $localId !== '' || $role !== '' || $myDirection || $myLevel || $myOrganization || $personalFilterId !== '')
+            @if ($query !== '' || $regionId !== '' || $localId !== '' || $role !== '' || $groupId !== '' || $myDirection || $myLevel || $myOrganization || $personalFilterId !== '')
                 <a href="{{ route('bottin.members') }}"
                     class="mt-4 block rounded-md bg-gray-800 px-3 py-2 text-center text-sm font-medium text-white hover:bg-gray-900">
                     ✕ Réinitialiser
@@ -46,6 +46,9 @@
                 @endif
                 @if ($role !== '')
                     <input type="hidden" name="role" value="{{ $role }}">
+                @endif
+                @if ($groupId !== '')
+                    <input type="hidden" name="group_id" value="{{ $groupId }}">
                 @endif
                 @if ($personalFilterId !== '')
                     <input type="hidden" name="personal_filter_id" value="{{ $personalFilterId }}">

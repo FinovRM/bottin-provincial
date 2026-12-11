@@ -50,6 +50,19 @@
         </div>
     @endif
 
+    @isset($groups)
+        <div class="mb-4">
+            <label for="filter_group_id" class="block text-sm font-medium">Groupe</label>
+            <select id="filter_group_id" name="group_id" onchange="this.form.submit()"
+                class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Tous</option>
+                @foreach ($groups as $group)
+                    <option value="{{ $group->id }}" @selected($groupId === (string) $group->id)>{{ $group->name }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endisset
+
     <div>
         <label for="filter_role" class="block text-sm font-medium">Fonction</label>
         <select id="filter_role" name="role" onchange="this.form.submit()"

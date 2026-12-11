@@ -347,4 +347,28 @@ class QueryScopeTest extends TestCase
         $this->assertStringContainsString('Membre Local 1', $content);
         $this->assertStringNotContainsString('Membre Local 3', $content);
     }
+
+    public function test_the_members_can_be_filtered_by_group(): void
+    {
+        $tree = $this->tree();
+        $viewer = $this->addRole($tree['region1'], 'Viewer Région 1', 'vr1@example.com');
+        $this->addRole($tree['local1'], 'Membre Local 1', 'l1@example.com');
+        $this->addRole($tree['local3'], 'Membre Local 3', 'l3@example.com');
+        $this->addRole($tree['region2'], 'Membre Région 2', 'r2@example.com');
+        $ahm = $this->inRoleGroup($tree['local1'], name: 'AHM');
+        $this->inRoleGroup($tree['local3'], name: 'Ligue');
+
+        $this->loginAsMember($viewer->email);
+
+        $this->get('/bottin/membres')->assertOk()->assertSeeInOrder(['Groupe', 'AHM', 'Ligue', 'Fonction']);
+
+        $filtered = $this->get('/bottin/membres?group_id='.$ahm->id);
+        $filtered->assertSee('Membre Local 1');
+        $filtered->assertDontSee('Membre Local 3');
+        $filtered->assertDontSee('Membre Région 2');
+
+        $csv = $this->get('/bottin/membres/exporter?group_id='.$ahm->id)->streamedContent();
+        $this->assertStringContainsString('Membre Local 1', $csv);
+        $this->assertStringNotContainsString('Membre Local 3', $csv);
+    }
 }
