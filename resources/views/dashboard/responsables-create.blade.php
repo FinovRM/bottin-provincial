@@ -7,8 +7,11 @@
         <a href="{{ route('dashboard.properties') }}" class="text-sm text-gray-500 hover:underline">← Mes propriétés</a>
     </p>
     <h1 class="mb-6 text-2xl font-semibold">Ajouter un responsable du bottin</h1>
+    @isset($child)
+        <p class="-mt-4 mb-6 text-sm text-gray-700">Organisation-enfant : <span class="font-medium">{{ $child->name }}</span></p>
+    @endisset
 
-    <form method="POST" action="{{ route('responsables.store') }}" class="max-w-sm space-y-4">
+    <form method="POST" action="{{ isset($child) ? route('organizations.responsables.store', $child) : route('responsables.store') }}" class="max-w-sm space-y-4">
         @csrf
 
         <div>

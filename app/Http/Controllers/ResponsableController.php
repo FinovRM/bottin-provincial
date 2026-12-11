@@ -8,6 +8,7 @@ use App\Support\CellPhone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -89,6 +90,42 @@ class ResponsableController extends Controller
         /** @var Organization $organization */
         $organization = Auth::user();
 
+        $this->addResponsable($request, $organization);
+
+        return redirect()->route('dashboard.properties');
+    }
+
+    /**
+     * A parent adds a responsable to one of its child organizations, to keep
+     * that organization reachable — after the same declaration.
+     */
+    public function createForChild(Organization $organization): View
+    {
+        Gate::authorize('updateChild', $organization);
+
+        return view('auth.responsable-declaration');
+    }
+
+    public function createForChildConfirmed(Request $request, Organization $organization): View
+    {
+        Gate::authorize('updateChild', $organization);
+
+        $request->validate(['responsable_confirmed' => ['accepted']]);
+
+        return view('dashboard.responsables-create', ['child' => $organization]);
+    }
+
+    public function storeForChild(Request $request, Organization $organization): RedirectResponse
+    {
+        Gate::authorize('updateChild', $organization);
+
+        $this->addResponsable($request, $organization);
+
+        return redirect()->route('dashboard.properties');
+    }
+
+    private function addResponsable(Request $request, Organization $organization): void
+    {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'confirmed', Rule::unique('responsables')->where('organization_id', $organization->id)],
@@ -100,8 +137,6 @@ class ResponsableController extends Controller
 
         $organization->responsables()->create($validated);
         $organization->touch();
-
-        return redirect()->route('dashboard.properties');
     }
 
     public function destroy(Responsable $responsable): RedirectResponse

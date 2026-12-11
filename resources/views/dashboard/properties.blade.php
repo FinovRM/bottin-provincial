@@ -275,6 +275,7 @@
                                                 <a href="mailto:{{ $childResponsable->email }}" class="hover:underline">{{ $childResponsable->email }}</a>
                                             </p>
                                         @endforeach
+                                        <a href="{{ route('organizations.responsables.create', $child) }}" class="text-sm text-gray-600 hover:underline">+ Ajouter un responsable</a>
                                     </div>
                                 </div>
                                 <div class="flex shrink-0 items-center gap-3">

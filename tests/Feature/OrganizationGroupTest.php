@@ -341,6 +341,37 @@ class OrganizationGroupTest extends TestCase
         $this->assertDatabaseHas('organizations', ['id' => $tree['localOrg']->id, 'name' => 'AHM Local']);
     }
 
+    public function test_a_parent_can_add_a_responsable_to_a_child(): void
+    {
+        $tree = $this->tree();
+        $create = route('organizations.responsables.create', $tree['localOrg']);
+
+        $this->actingAs($tree['regional'])->get('/proprietes')->assertSee($create, false);
+        $this->actingAs($tree['regional'])->get($create)->assertOk()->assertSee('Déclaration du responsable');
+        $this->actingAs($tree['regional'])->post($create, ['responsable_confirmed' => '1'])
+            ->assertOk()
+            ->assertSee('AHM Local')
+            ->assertSee(route('organizations.responsables.store', $tree['localOrg']), false);
+
+        $this->actingAs($tree['regional'])->post(route('organizations.responsables.store', $tree['localOrg']), [
+            'name' => 'Nouveau Resp',
+            'email' => 'nouveau@example.com',
+            'email_confirmation' => 'nouveau@example.com',
+        ])->assertRedirect(route('dashboard.properties'));
+
+        $this->assertDatabaseHas('responsables', ['organization_id' => $tree['localOrg']->id, 'email' => 'nouveau@example.com']);
+    }
+
+    public function test_only_the_parent_can_add_a_responsable_to_a_child(): void
+    {
+        $tree = $this->tree();
+
+        $this->actingAs($tree['localLeague'])->post(route('organizations.responsables.store', $tree['localOrg']), [
+            'name' => 'Pirate', 'email' => 'pirate@example.com', 'email_confirmation' => 'pirate@example.com',
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('responsables', ['email' => 'pirate@example.com']);
+    }
+
     private function loginAsMember(string $email): void
     {
         $url = URL::temporarySignedRoute('bottin-login.verify', now()->addMinutes(15), ['email' => $email]);
