@@ -372,6 +372,18 @@ class OrganizationGroupTest extends TestCase
         $this->assertDatabaseMissing('responsables', ['email' => 'pirate@example.com']);
     }
 
+    public function test_the_properties_page_shows_the_available_groups_and_roles(): void
+    {
+        $tree = $this->tree();
+        $tree['localLeague']->roleGroup->roles()->create(['name' => 'Commissaire', 'required' => true]);
+        $tree['localOrg']->roleGroup->roles()->create(['name' => 'Céduleur', 'required' => false]);
+
+        $this->actingAs($tree['regional'])->get('/proprietes')
+            ->assertOk()
+            ->assertSeeInOrder(['Organisations enfant', '(', 'Afficher les groupes et les rôles disponibles pour votre organisation', ')'])
+            ->assertSeeInOrder(['Groupes et rôles disponibles', 'Votre groupe', 'Région', 'Groupe permis pour vos organisations-enfants', 'AHM', 'Rôles permis (1)', 'Céduleur', 'Ligue', 'Rôles exigés (1)', 'Commissaire']);
+    }
+
     private function loginAsMember(string $email): void
     {
         $url = URL::temporarySignedRoute('bottin-login.verify', now()->addMinutes(15), ['email' => $email]);

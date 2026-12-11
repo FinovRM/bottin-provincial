@@ -227,7 +227,10 @@
     @php $canCreateChildren = $organization->canCreateChildren(); @endphp
     @if ($canCreateChildren || $organization->children->isNotEmpty())
         <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 class="text-lg font-semibold">Organisations enfant</h2>
+            <h2 class="text-lg font-semibold">
+                Organisations enfant
+                <span class="text-sm font-normal text-gray-500">(<button type="button" data-open-groups-dialog class="underline decoration-gray-300 underline-offset-2 hover:text-gray-900 hover:decoration-gray-900">Afficher les groupes et les rôles disponibles pour votre organisation</button>)</span>
+            </h2>
             @if ($canCreateChildren)
                 <a href="{{ route('organizations.create') }}"
                     class="inline-flex shrink-0 items-center gap-1 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-black">
@@ -293,5 +296,61 @@
                 @endif
             </section>
         @endforeach
+    @endif
+
+    @if ($canCreateChildren || $organization->children->isNotEmpty())
+        {{-- The groups and roles available: the organization's own group, then those its children may join. --}}
+        <dialog id="groups-dialog" class="w-full max-w-3xl rounded-lg p-0 shadow-xl backdrop:bg-black/50">
+            <div class="flex items-start justify-between gap-4 px-6 pt-5">
+                <h2 class="text-lg font-semibold">Groupes et rôles disponibles pour votre organisation</h2>
+                <button type="button" data-close-groups-dialog aria-label="Fermer" class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="max-h-[70vh] space-y-5 overflow-y-auto px-6 pb-6 pt-3 text-sm">
+                @php
+                    $availableGroups = collect([['title' => 'Votre groupe', 'group' => $organization->roleGroup]])
+                        ->filter(fn ($entry) => $entry['group'])
+                        ->concat($childGroupOptions->map(fn ($group) => ['title' => 'Groupe permis pour vos organisations-enfants', 'group' => $group]));
+                @endphp
+                @forelse ($availableGroups as $entry)
+                    <section>
+                        <p class="text-xs uppercase tracking-wide text-gray-500">{{ $entry['title'] }}</p>
+                        <h3 class="mb-2 font-semibold text-gray-900">{{ $entry['group']->name }}</h3>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            @foreach ([true => 'Rôles exigés', false => 'Rôles permis'] as $required => $label)
+                                @php($roles = $entry['group']->roles->where('required', (bool) $required)->sortBy('name'))
+                                <div>
+                                    <p class="mb-1 font-medium text-gray-700">{{ $label }} ({{ $roles->count() }})</p>
+                                    @if ($roles->isEmpty())
+                                        <p class="text-gray-400">Aucun</p>
+                                    @else
+                                        <ul class="list-inside list-disc text-gray-700">
+                                            @foreach ($roles as $role)
+                                                <li>{{ $role->name }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+                @empty
+                    <p class="text-gray-500">Aucun groupe n'est défini pour votre organisation.</p>
+                @endforelse
+            </div>
+        </dialog>
+        <script>
+            (() => {
+                const dialog = document.getElementById('groups-dialog');
+                document.querySelector('[data-open-groups-dialog]').addEventListener('click', () => dialog.showModal());
+                dialog.querySelector('[data-close-groups-dialog]').addEventListener('click', () => dialog.close());
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) dialog.close();
+                });
+            })();
+        </script>
     @endif
 @endsection

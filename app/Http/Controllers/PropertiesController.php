@@ -22,7 +22,7 @@ class PropertiesController extends Controller
             'currentResponsable' => $organization->currentResponsable(),
             'missingRoles' => $organization->missingRequiredRoles(),
             'groups' => RoleGroup::orderBy('name')->get(),
-            'childGroupOptions' => $organization->childGroupOptions(),
+            'childGroupOptions' => $organization->childGroupOptions()->load('roles'),
             'isValid' => BottinValidation::isValid($organization),
         ]);
     }
